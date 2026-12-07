@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark Red / Burgundy High-Contrast Palette -->
+    <color name="md_theme_primary">#7F1D1D</color>
+    <color name="md_theme_onPrimary">#FFFFFF</color>
+    <color name="md_theme_primaryContainer">#FEE2E2</color>
+    <color name="md_theme_onPrimaryContainer">#450A0A</color>
+
+    <color name="md_theme_secondary">#991B1B</color>
+    <color name="md_theme_onSecondary">#FFFFFF</color>
+    <color name="md_theme_secondaryContainer">#FECACA</color>
+    <color name="md_theme_onSecondaryContainer">#450A0A</color>
+
+    <color name="md_theme_background">#FFFFFF</color>
+    <color name="md_theme_onBackground">#111827</color>
+    <color name="md_theme_surface">#FFFFFF</color>
+    <color name="md_theme_onSurface">#111827</color>
+    <color name="md_theme_surfaceVariant">#FAF5F5</color>
+    <color name="md_theme_onSurfaceVariant">#4B5563</color>
+    <color name="md_theme_outline">#7F1D1D</color>
+    <color name="md_theme_outlineVariant">#E5D5D5</color>
+
+    <!-- Dark Red Contrast Tokens -->
+    <color name="dark_red_deep">#450A0A</color>
+    <color name="dark_red_header_start">#4A0808</color>
+    <color name="dark_red_header_end">#8B1111</color>
+    <color name="dark_red_primary">#8B0000</color>
+    <color name="dark_red_border">#7F1D1D</color>
+    <color name="dark_red_muted">#FECACA</color>
+    <color name="list_divider">#EFE4E4</color>
+
+    <!-- Header & Refresh Tokens (compatibility) -->
+    <color name="powerapps_header_start">#4A0808</color>
+    <color name="powerapps_header_end">#8B1111</color>
+    <color name="powerapps_refresh_bg">#8B0000</color>
+    <color name="powerapps_refresh_stroke">#450A0A</color>
+
+    <!-- Validation Status Colors (Required) -->
+    <!-- VALIDADO = Verde -->
+    <color name="status_validado_main">#16A34A</color>
+    <color name="status_validado_bg">#DCFCE7</color>
+    <color name="status_validado_text">#16A34A</color>
+    <color name="status_validado_border">#86EFAC</color>
+
+    <!-- NO REVISADO = Azul -->
+    <color name="status_no_revisado_main">#2563EB</color>
+    <color name="status_no_revisado_bg">#DBEAFE</color>
+    <color name="status_no_revisado_text">#2563EB</color>
+    <color name="status_no_revisado_border">#93C5FD</color>
+
+    <!-- DETENIDO = Rojo -->
+    <color name="status_detenido_main">#DC2626</color>
+    <color name="status_detenido_bg">#FEE2E2</color>
+    <color name="status_detenido_text">#DC2626</color>
+    <color name="status_detenido_border">#FCA5A5</color>
+
+    <!-- Fallback Neutral -->
+    <color name="status_other_main">#64748B</color>
+    <color name="status_other_bg">#F1F5F9</color>
+    <color name="status_other_text">#334155</color>
+    <color name="status_other_border">#CBD5E1</color>
+
+    <!-- Snowfall Overlay Tokens -->
+    <color name="snow_header_white">#FFFFFF</color>
+    <color name="snow_footer_ice">#60A5FA</color>
+</resources>

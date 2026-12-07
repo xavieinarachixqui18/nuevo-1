@@ -1,0 +1,257 @@
+package com.example.ui
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.example.data.FilterPreferences
+import com.example.data.InMemoryFilterPreferences
+import com.example.data.SubassemblyRepository
+import com.example.domain.MonthInfo
+import com.example.domain.SubassemblyItem
+import com.example.domain.ValidationStatus
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class MainUiState(
+    val isLoading: Boolean = false,
+    val errorMessage: String? = null,
+    val totalRecordsLoaded: Int = 0,
+    val lastUpdatedTime: String? = null,
+    val availableYears: List<Int> = emptyList(),
+    val selectedYear: Int? = null,
+    val availableMonths: List<MonthInfo> = emptyList(),
+    val selectedMonth: MonthInfo? = null,
+    val availablePrototypes: List<String> = emptyList(),
+    val selectedPrototype: String? = null,
+    val filteredComponents: List<SubassemblyItem> = emptyList(),
+    val validadoCount: Int = 0,
+    val noRevisadoCount: Int = 0,
+    val detenidoCount: Int = 0,
+    val isMusicEnabled: Boolean = true,
+)
+
+class MainViewModel(
+    private val repository: SubassemblyRepository = SubassemblyRepository(),
+    private val filterPreferences: FilterPreferences = InMemoryFilterPreferences(),
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(MainUiState(isLoading = true))
+    val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+
+    private var allItems: List<SubassemblyItem> = emptyList()
+    private var hasRestoredSavedSelection: Boolean = false
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+
+            val savedSelection = if (!hasRestoredSavedSelection && _uiState.value.selectedYear == null) {
+                runCatching { filterPreferences.loadSelection() }.getOrNull()
+            } else {
+                null
+            }
+
+            repository.getSubassemblies()
+                .onSuccess { items ->
+                    allItems = items
+                    hasRestoredSavedSelection = true
+                    val years = items.map { it.year }.distinct().sortedDescending()
+
+                    val targetYear = _uiState.value.selectedYear ?: savedSelection?.year
+                    val nextYear = targetYear?.takeIf { it in years }
+
+                    val nextMonths = if (nextYear != null) {
+                        monthsForYear(nextYear)
+                    } else {
+                        emptyList()
+                    }
+                    val targetMonthCode = _uiState.value.selectedMonth?.code ?: savedSelection?.monthCode
+                    val nextMonth = targetMonthCode?.let { code ->
+                        nextMonths.firstOrNull { it.code == code }
+                    }
+
+                    val nextPrototypes = if (nextYear != null && nextMonth != null) {
+                        prototypesFor(nextYear, nextMonth)
+                    } else {
+                        emptyList()
+                    }
+                    val targetPrototype = _uiState.value.selectedPrototype ?: savedSelection?.prototypeCode
+                    val nextPrototype = targetPrototype?.takeIf { it in nextPrototypes }
+
+                    val components = if (nextYear != null && nextMonth != null && nextPrototype != null) {
+                        componentsFor(nextYear, nextMonth, nextPrototype)
+                    } else {
+                        emptyList()
+                    }
+
+                    if (savedSelection != null &&
+                        (savedSelection.year != nextYear ||
+                            savedSelection.monthCode != nextMonth?.code ||
+                            savedSelection.prototypeCode != nextPrototype)
+                    ) {
+                        persistSelection(nextYear, nextMonth?.code, nextPrototype)
+                    }
+
+                    val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = null,
+                            totalRecordsLoaded = items.size,
+                            lastUpdatedTime = timeFormat.format(Date()),
+                            availableYears = years,
+                            selectedYear = nextYear,
+                            availableMonths = nextMonths,
+                            selectedMonth = nextMonth,
+                            availablePrototypes = nextPrototypes,
+                            selectedPrototype = nextPrototype,
+                            filteredComponents = components,
+                            validadoCount = components.count { c -> c.status == ValidationStatus.VALIDADO },
+                            noRevisadoCount = components.count { c -> c.status == ValidationStatus.NO_REVISADO },
+                            detenidoCount = components.count { c -> c.status == ValidationStatus.DETENIDO },
+                            isMusicEnabled = savedSelection?.musicEnabled ?: it.isMusicEnabled,
+                        )
+                    }
+                }
+                .onFailure { throwable ->
+                    val detail = throwable.localizedMessage ?: "Error de red inesperado"
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = detail,
+                            isMusicEnabled = savedSelection?.musicEnabled ?: it.isMusicEnabled,
+                        )
+                    }
+                }
+        }
+    }
+
+    fun toggleMusic() {
+        val nextEnabled = !_uiState.value.isMusicEnabled
+        _uiState.update { it.copy(isMusicEnabled = nextEnabled) }
+        viewModelScope.launch {
+            runCatching {
+                filterPreferences.saveMusicEnabled(nextEnabled)
+            }
+        }
+    }
+
+    fun selectYear(year: Int) {
+        if (_uiState.value.selectedYear == year) return
+        hasRestoredSavedSelection = true
+        val months = monthsForYear(year)
+        _uiState.update {
+            it.copy(
+                selectedYear = year,
+                availableMonths = months,
+                selectedMonth = null,
+                availablePrototypes = emptyList(),
+                selectedPrototype = null,
+                filteredComponents = emptyList(),
+                validadoCount = 0,
+                noRevisadoCount = 0,
+                detenidoCount = 0,
+            )
+        }
+        persistSelection(year = year, monthCode = null, prototypeCode = null)
+    }
+
+    fun selectMonth(month: MonthInfo) {
+        val currentYear = _uiState.value.selectedYear ?: return
+        if (_uiState.value.selectedMonth?.code == month.code) return
+        hasRestoredSavedSelection = true
+        val prototypes = prototypesFor(currentYear, month)
+        _uiState.update {
+            it.copy(
+                selectedYear = currentYear,
+                selectedMonth = month,
+                availablePrototypes = prototypes,
+                selectedPrototype = null,
+                filteredComponents = emptyList(),
+                validadoCount = 0,
+                noRevisadoCount = 0,
+                detenidoCount = 0,
+            )
+        }
+        persistSelection(year = currentYear, monthCode = month.code, prototypeCode = null)
+    }
+
+    fun selectPrototype(prototypeCode: String) {
+        val currentYear = _uiState.value.selectedYear ?: return
+        val currentMonth = _uiState.value.selectedMonth ?: return
+        hasRestoredSavedSelection = true
+        val components = componentsFor(currentYear, currentMonth, prototypeCode)
+        _uiState.update {
+            it.copy(
+                selectedYear = currentYear,
+                selectedMonth = currentMonth,
+                selectedPrototype = prototypeCode,
+                filteredComponents = components,
+                validadoCount = components.count { c -> c.status == ValidationStatus.VALIDADO },
+                noRevisadoCount = components.count { c -> c.status == ValidationStatus.NO_REVISADO },
+                detenidoCount = components.count { c -> c.status == ValidationStatus.DETENIDO },
+            )
+        }
+        persistSelection(
+            year = currentYear,
+            monthCode = currentMonth.code,
+            prototypeCode = prototypeCode,
+        )
+    }
+
+    private fun persistSelection(year: Int?, monthCode: String?, prototypeCode: String?) {
+        viewModelScope.launch {
+            runCatching {
+                filterPreferences.saveSelection(year, monthCode, prototypeCode)
+            }
+        }
+    }
+
+    private fun monthsForYear(year: Int): List<MonthInfo> {
+        return allItems
+            .asSequence()
+            .filter { it.year == year }
+            .map { it.month }
+            .distinctBy { it.code }
+            .sortedBy { it.order }
+            .toList()
+    }
+
+    private fun prototypesFor(year: Int, month: MonthInfo): List<String> {
+        return allItems
+            .asSequence()
+            .filter { it.year == year && it.month.code == month.code }
+            .map { it.prototypeCode }
+            .distinct()
+            .sorted()
+            .toList()
+    }
+
+    private fun componentsFor(year: Int, month: MonthInfo, prototypeCode: String): List<SubassemblyItem> {
+        return allItems.filter {
+            it.year == year &&
+                it.month.code == month.code &&
+                it.prototypeCode == prototypeCode
+        }
+    }
+
+    class Factory(
+        private val repository: SubassemblyRepository = SubassemblyRepository(),
+        private val filterPreferences: FilterPreferences = InMemoryFilterPreferences(),
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return MainViewModel(repository, filterPreferences) as T
+        }
+    }
+}

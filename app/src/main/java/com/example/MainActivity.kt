@@ -1,0 +1,364 @@
+package com.example
+
+import android.app.Dialog
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.view.View
+import android.view.Window
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.annotation.VisibleForTesting
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.bumptech.glide.Glide
+import com.example.audio.ChristmasMusicPlayer
+import com.example.data.DataStoreFilterPreferences
+import com.example.databinding.ActivityMainBinding
+import com.example.databinding.DialogImagePreviewBinding
+import com.example.domain.MonthInfo
+import com.example.domain.SubassemblyItem
+import com.example.ui.MainUiState
+import com.example.ui.MainViewModel
+import com.example.ui.NoFilterArrayAdapter
+import com.example.ui.SubassemblyAdapter
+import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.launch
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+    private val viewModel: MainViewModel by viewModels {
+        viewModelFactoryOverride ?: MainViewModel.Factory(
+            filterPreferences = DataStoreFilterPreferences(applicationContext),
+        )
+    }
+    private lateinit var adapter: SubassemblyAdapter
+    private lateinit var musicPlayer: ChristmasMusicPlayer
+
+    private var renderedYears: List<Int> = emptyList()
+    private var renderedMonths: List<MonthInfo> = emptyList()
+    private var renderedPrototypes: List<String> = emptyList()
+
+    companion object {
+        @VisibleForTesting
+        internal var viewModelFactoryOverride: androidx.lifecycle.ViewModelProvider.Factory? = null
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        musicPlayer = ChristmasMusicPlayer(this)
+
+        applyEdgeToEdgeInsets()
+        setupDropdownIconColors()
+        setupRecyclerView()
+        setupDropdownListeners()
+        setupRefreshActions()
+        setupMusicToggle()
+        styleSummaryPills()
+        observeUiState()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        musicPlayer.onStart()
+        binding.snowHeaderOverlay.startAnimation()
+        binding.snowHorseOverlay.startAnimation()
+    }
+
+    override fun onStop() {
+        binding.snowHeaderOverlay.pauseAnimation()
+        binding.snowHorseOverlay.pauseAnimation()
+        musicPlayer.onStop()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        musicPlayer.release()
+        super.onDestroy()
+    }
+
+    private fun applyEdgeToEdgeInsets() {
+        val initialHeaderTopPadding = binding.layoutHeader.paddingTop
+        val initialFooterBottomPadding = binding.layoutFooter.paddingBottom
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.rootLayout) { _, windowInsets ->
+            val systemBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            binding.layoutHeader.updatePadding(top = initialHeaderTopPadding + systemBars.top)
+            binding.layoutFooter.updatePadding(bottom = initialFooterBottomPadding + systemBars.bottom)
+            windowInsets
+        }
+    }
+
+    private fun setupDropdownIconColors() {
+        binding.tilYear.setEndIconTintList(null)
+        binding.tilMonth.setEndIconTintList(null)
+        binding.tilPrototype.setEndIconTintList(null)
+    }
+
+    private fun setupRecyclerView() {
+        adapter = SubassemblyAdapter { item ->
+            showImagePreviewDialog(item)
+        }
+        binding.rvComponents.apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            adapter = this@MainActivity.adapter
+            setHasFixedSize(false)
+        }
+    }
+
+    private fun setupDropdownListeners() {
+        binding.dropdownYear.setOnItemClickListener { parent, _, position, _ ->
+            val selectedLabel =
+                (parent?.getItemAtPosition(position) ?: binding.dropdownYear.adapter?.getItem(position))
+                    ?.toString()
+            val year = selectedLabel?.toIntOrNull()
+            if (year != null) {
+                binding.dropdownYear.setText(year.toString(), false)
+                viewModel.selectYear(year)
+            }
+        }
+
+        binding.dropdownMonth.setOnItemClickListener { parent, _, position, _ ->
+            val selectedLabel =
+                (parent?.getItemAtPosition(position) ?: binding.dropdownMonth.adapter?.getItem(position))
+                    ?.toString()
+            val month = renderedMonths.firstOrNull { it.name == selectedLabel }
+            if (month != null) {
+                binding.dropdownMonth.setText(month.name, false)
+                viewModel.selectMonth(month)
+            }
+        }
+
+        binding.dropdownPrototype.setOnItemClickListener { parent, _, position, _ ->
+            val prototype =
+                (parent?.getItemAtPosition(position)
+                    ?: binding.dropdownPrototype.adapter?.getItem(position))
+                    ?.toString()
+            if (!prototype.isNullOrBlank()) {
+                binding.dropdownPrototype.setText(prototype, false)
+                viewModel.selectPrototype(prototype)
+            }
+        }
+    }
+
+    private fun setupRefreshActions() {
+        binding.btnRefresh.setOnClickListener {
+            viewModel.refresh()
+        }
+        binding.btnRetry.setOnClickListener {
+            viewModel.refresh()
+        }
+        binding.swipeRefresh.setColorSchemeColors(
+            ContextCompat.getColor(this, R.color.dark_red_primary),
+            ContextCompat.getColor(this, R.color.status_validado_main),
+        )
+        binding.swipeRefresh.setOnRefreshListener {
+            viewModel.refresh()
+        }
+    }
+
+    private fun setupMusicToggle() {
+        binding.btnMusicToggle.setOnClickListener {
+            viewModel.toggleMusic()
+        }
+    }
+
+    private fun styleSummaryPills() {
+        tintSummaryPill(
+            binding.tvCountValidado,
+            R.color.status_validado_bg,
+            R.color.status_validado_border,
+        )
+        tintSummaryPill(
+            binding.tvCountNoRevisado,
+            R.color.status_no_revisado_bg,
+            R.color.status_no_revisado_border,
+        )
+        tintSummaryPill(
+            binding.tvCountDetenido,
+            R.color.status_detenido_bg,
+            R.color.status_detenido_border,
+        )
+    }
+
+    private fun tintSummaryPill(view: View, bgColorRes: Int, borderColorRes: Int) {
+        val density = resources.displayMetrics.density
+        view.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 999f * density
+            setColor(ContextCompat.getColor(this@MainActivity, bgColorRes))
+            setStroke((1f * density).toInt(), ContextCompat.getColor(this@MainActivity, borderColorRes))
+        }
+    }
+
+    private fun observeUiState() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.uiState.collect { state ->
+                    renderState(state)
+                }
+            }
+        }
+    }
+
+    private fun renderState(state: MainUiState) {
+        // Indicadores de carga y botón ACTUALIZAR
+        binding.progressBar.visibility = if (state.isLoading) View.VISIBLE else View.GONE
+        binding.swipeRefresh.isRefreshing = state.isLoading && state.totalRecordsLoaded > 0
+        binding.btnRefresh.isEnabled = !state.isLoading
+
+        // Estado de música navideña
+        musicPlayer.setEnabled(state.isMusicEnabled)
+        binding.btnMusicToggle.setImageResource(
+            if (state.isMusicEnabled) R.drawable.ic_music_on else R.drawable.ic_music_off,
+        )
+        binding.btnMusicToggle.contentDescription = getString(
+            if (state.isMusicEnabled) R.string.cd_music_on else R.string.cd_music_off,
+        )
+
+        // Metadatos del encabezado
+        binding.tvHeaderMeta.text = if (state.lastUpdatedTime != null) {
+            val loadedPart = getString(R.string.records_loaded_format, state.totalRecordsLoaded)
+            val timePart = getString(R.string.last_updated_format, state.lastUpdatedTime)
+            "$loadedPart • $timePart"
+        } else {
+            getString(R.string.header_subtitle)
+        }
+
+        // 1. Lista desplegable Año
+        if (renderedYears != state.availableYears) {
+            renderedYears = state.availableYears
+            val yearLabels = state.availableYears.map { it.toString() }
+            binding.dropdownYear.setAdapter(NoFilterArrayAdapter(this, yearLabels))
+        }
+        binding.tilYear.isEnabled = state.availableYears.isNotEmpty()
+        binding.dropdownYear.isEnabled = state.availableYears.isNotEmpty()
+        val yearText = state.selectedYear?.toString().orEmpty()
+        if (binding.dropdownYear.text?.toString() != yearText) {
+            binding.dropdownYear.setText(yearText, false)
+        }
+
+        // 2. Lista desplegable Mes (filtrada por Año)
+        if (renderedMonths != state.availableMonths) {
+            renderedMonths = state.availableMonths
+            val monthLabels = state.availableMonths.map { it.name }
+            binding.dropdownMonth.setAdapter(NoFilterArrayAdapter(this, monthLabels))
+        }
+        val monthEnabled = state.selectedYear != null && state.availableMonths.isNotEmpty()
+        binding.tilMonth.isEnabled = monthEnabled
+        binding.dropdownMonth.isEnabled = monthEnabled
+        val monthText = state.selectedMonth?.name.orEmpty()
+        if (binding.dropdownMonth.text?.toString() != monthText) {
+            binding.dropdownMonth.setText(monthText, false)
+        }
+
+        // 3. Lista desplegable Prototipo (filtrada por Año y Mes)
+        if (renderedPrototypes != state.availablePrototypes) {
+            renderedPrototypes = state.availablePrototypes
+            binding.dropdownPrototype.setAdapter(NoFilterArrayAdapter(this, state.availablePrototypes))
+        }
+        val prototypeEnabled = state.selectedMonth != null && state.availablePrototypes.isNotEmpty()
+        binding.tilPrototype.isEnabled = prototypeEnabled
+        binding.dropdownPrototype.isEnabled = prototypeEnabled
+        val prototypeText = state.selectedPrototype.orEmpty()
+        if (binding.dropdownPrototype.text?.toString() != prototypeText) {
+            binding.dropdownPrototype.setText(prototypeText, false)
+        }
+
+        // Resumen de estatus del prototipo seleccionado
+        val hasPrototypeSelected = state.selectedPrototype != null
+        binding.layoutSummary.visibility =
+            if (hasPrototypeSelected && state.filteredComponents.isNotEmpty()) View.VISIBLE else View.GONE
+        if (hasPrototypeSelected) {
+            val countText = getString(R.string.summary_count_format, state.filteredComponents.size)
+            binding.tvSummaryTitle.text = "${state.selectedPrototype} • $countText"
+            binding.tvCountValidado.text = "${state.validadoCount} V"
+            binding.tvCountNoRevisado.text = "${state.noRevisadoCount} NR"
+            binding.tvCountDetenido.text = "${state.detenidoCount} D"
+        }
+
+        // Lista vertical de componentes y estados vacíos/error
+        adapter.submitList(state.filteredComponents)
+
+        val showErrorFull = state.errorMessage != null && state.totalRecordsLoaded == 0 && !state.isLoading
+        binding.layoutErrorState.visibility = if (showErrorFull) View.VISIBLE else View.GONE
+        if (showErrorFull) {
+            binding.tvErrorMessage.text = state.errorMessage
+        }
+
+        if (state.errorMessage != null && state.totalRecordsLoaded > 0 && !state.isLoading) {
+            Snackbar.make(binding.rootLayout, state.errorMessage, Snackbar.LENGTH_LONG).show()
+        }
+
+        val showEmpty = !showErrorFull && !state.isLoading && state.filteredComponents.isEmpty()
+        binding.layoutEmptyState.visibility = if (showEmpty) View.VISIBLE else View.GONE
+        binding.rvComponents.visibility =
+            if (state.filteredComponents.isNotEmpty()) View.VISIBLE else View.GONE
+
+        if (showEmpty) {
+            when {
+                state.totalRecordsLoaded == 0 -> {
+                    binding.tvEmptyTitle.setText(R.string.empty_no_data_title)
+                    binding.tvEmptyBody.setText(R.string.empty_no_data_body)
+                }
+
+                state.selectedPrototype == null -> {
+                    binding.tvEmptyTitle.setText(R.string.empty_select_filters_title)
+                    binding.tvEmptyBody.setText(R.string.empty_select_filters_body)
+                }
+
+                else -> {
+                    binding.tvEmptyTitle.setText(R.string.empty_no_components_title)
+                    binding.tvEmptyBody.setText(R.string.empty_no_components_body)
+                }
+            }
+        }
+    }
+
+    private fun showImagePreviewDialog(item: SubassemblyItem) {
+        if (item.imageUrl.isBlank()) {
+            Snackbar.make(
+                binding.rootLayout,
+                getString(R.string.image_preview_no_url),
+                Snackbar.LENGTH_SHORT,
+            ).show()
+            return
+        }
+
+        val dialogBinding = DialogImagePreviewBinding.inflate(layoutInflater)
+        val dialog = Dialog(this).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            setContentView(dialogBinding.root)
+            window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            window?.setLayout(
+                (resources.displayMetrics.widthPixels * 0.92f).toInt(),
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            )
+        }
+
+        dialogBinding.tvDialogComponent.text = item.componentName
+        dialogBinding.tvDialogSubtitle.text = "${item.prototypeCode} • ${item.statusLabel}"
+        dialogBinding.btnCloseDialog.setOnClickListener { dialog.dismiss() }
+
+        Glide.with(this)
+            .load(item.imageUrl)
+            .placeholder(R.drawable.ic_image_placeholder)
+            .error(R.drawable.ic_image_broken)
+            .into(dialogBinding.ivDialogFullImage)
+
+        dialog.show()
+    }
+}

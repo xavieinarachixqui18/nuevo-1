@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#4A0808" />
+  <title>Status Prototipos</title>
+  <link rel="icon" type="image/jpeg" href="assets/favicon.jpg" />
+  <link rel="apple-touch-icon" href="assets/favicon.jpg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Dark Red High-Contrast Header -->
+    <header class="app-header" id="appHeader">
+      <canvas class="snow-canvas" id="snowHeaderCanvas" aria-hidden="true"></canvas>
+
+      <div class="header-text">
+        <p class="header-kicker">ESTATUS DE VALIDACIÓN DE SUBENSAMBLES</p>
+        <h1 class="header-title">PROTOTIPOS</h1>
+        <p class="header-meta" id="headerMeta">Conectando con Google Sheets...</p>
+      </div>
+
+      <button
+        type="button"
+        class="music-toggle-btn"
+        id="btnMusicToggle"
+        aria-label="Activar o silenciar música navideña"
+        title="Música navideña"
+      >
+        <svg class="icon-music-on" id="iconMusicOn" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z" />
+        </svg>
+        <svg class="icon-music-off hidden" id="iconMusicOff" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M4.27 3L3 4.27l9 9v.28c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4v-1.73L19.73 21 21 19.73 4.27 3zM14 7h4V3h-6v5.18l2 2z" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- Linear Progress Indicator -->
+    <div class="progress-track hidden" id="progressBar" role="progressbar" aria-label="Cargando datos">
+      <div class="progress-indicator"></div>
+    </div>
+
+    <!-- Cascading Filters: Centered Año above Mes | Prototipo -->
+    <section class="filters-section" aria-label="Filtros de prototipos">
+      <div class="filter-row-year">
+        <div class="dropdown-field" id="dropdownFieldYear">
+          <span class="dropdown-floating-label">Año</span>
+          <button
+            type="button"
+            class="dropdown-trigger"
+            id="btnDropdownYear"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            disabled
+          >
+            <span class="dropdown-value is-placeholder" id="valDropdownYear">Selecciona año</span>
+            <span class="dropdown-arrow-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path fill="#FFFFFF" d="M7 10l5 5 5-5z"/></svg>
+            </span>
+          </button>
+          <ul class="dropdown-menu hidden" id="menuYear" role="listbox" aria-label="Lista de años"></ul>
+        </div>
+      </div>
+
+      <div class="filter-row-split">
+        <div class="dropdown-field" id="dropdownFieldMonth">
+          <span class="dropdown-floating-label">Mes</span>
+          <button
+            type="button"
+            class="dropdown-trigger"
+            id="btnDropdownMonth"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            disabled
+          >
+            <span class="dropdown-value is-placeholder" id="valDropdownMonth">Mes</span>
+            <span class="dropdown-arrow-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path fill="#FFFFFF" d="M7 10l5 5 5-5z"/></svg>
+            </span>
+          </button>
+          <ul class="dropdown-menu hidden" id="menuMonth" role="listbox" aria-label="Lista de meses"></ul>
+        </div>
+
+        <div class="dropdown-field" id="dropdownFieldPrototype">
+          <span class="dropdown-floating-label">Prototipo</span>
+          <button
+            type="button"
+            class="dropdown-trigger"
+            id="btnDropdownPrototype"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            disabled
+          >
+            <span class="dropdown-value is-placeholder" id="valDropdownPrototype">Prototipo</span>
+            <span class="dropdown-arrow-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path fill="#FFFFFF" d="M7 10l5 5 5-5z"/></svg>
+            </span>
+          </button>
+          <ul class="dropdown-menu hidden" id="menuPrototype" role="listbox" aria-label="Lista de prototipos"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Prototype Summary Strip -->
+    <section class="summary-strip hidden" id="summaryStrip" aria-live="polite">
+      <span class="summary-title" id="summaryTitle"></span>
+      <div class="summary-pills">
+        <span class="summary-pill pill-validado" id="countValidado">0 V</span>
+        <span class="summary-pill pill-no-revisado" id="countNoRevisado">0 NR</span>
+        <span class="summary-pill pill-detenido" id="countDetenido">0 D</span>
+      </div>
+    </section>
+
+    <!-- Main Scrollable Content -->
+    <main class="main-content" id="mainContent">
+      <div class="components-list hidden" id="componentsList" role="list"></div>
+
+      <!-- Empty / Instruction State -->
+      <div class="state-card empty-card hidden" id="emptyStateCard">
+        <svg class="state-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
+        </svg>
+        <h2 class="state-title" id="emptyTitle">Selecciona un prototipo</h2>
+        <p class="state-body" id="emptyBody">Elige Año, Mes y Prototipo en las listas superiores para consultar sus subensambles.</p>
+      </div>
+
+      <!-- Error State -->
+      <div class="state-card error-card hidden" id="errorStateCard" role="alert">
+        <svg class="state-icon error-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/>
+        </svg>
+        <h2 class="state-title">No se pudieron cargar los datos</h2>
+        <p class="state-body" id="errorMessage"></p>
+        <button type="button" class="btn-retry" id="btnRetry">Reintentar</button>
+      </div>
+    </main>
+
+    <!-- Inline Toast / Snackbar -->
+    <div class="toast hidden" id="toastNotice" role="status" aria-live="polite"></div>
+
+    <!-- Footer: ACTUALIZAR Button + POTROTIPOS Horse Art with Snowfall -->
+    <footer class="app-footer">
+      <button type="button" class="btn-refresh" id="btnRefresh">
+        <svg class="refresh-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+        </svg>
+        <span>ACTUALIZAR</span>
+      </button>
+
+      <div class="horse-container">
+        <img
+          src="assets/potrotipos-horse.jpg"
+          alt="Potrotipos"
+          class="horse-img"
+        />
+        <canvas class="snow-canvas" id="snowHorseCanvas" aria-hidden="true"></canvas>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Image Preview Modal -->
+  <div class="modal-backdrop hidden" id="imageModal" role="dialog" aria-modal="true" aria-labelledby="modalComponentName">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="modalComponentName"></h3>
+          <p class="modal-subtitle" id="modalComponentMeta"></p>
+        </div>
+        <button type="button" class="modal-close-btn" id="btnCloseModal" aria-label="Cerrar vista previa">&times;</button>
+      </div>
+      <div class="modal-image-wrap">
+        <img id="modalFullImage" alt="Vista previa del componente" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Background Christmas Music -->
+  <audio id="bgMusic" loop preload="auto">
+    <source src="assets/musica_navidena.ogg" type="audio/ogg" />
+    <source src="assets/musica_navidena.mp3" type="audio/mpeg" />
+  </audio>
+
+  <script src="app.js"></script>
+</body>
+</html>

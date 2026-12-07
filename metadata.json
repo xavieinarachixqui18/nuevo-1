@@ -1,0 +1,6 @@
+{
+  "name": "Status Prototipos",
+  "description": "Estatus de validación de subensambles prototipos con filtros por año, mes y prototipo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

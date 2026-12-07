@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="SnowfallOverlayView">
+        <attr name="snowColor" format="color" />
+        <attr name="flakeCount" format="integer" />
+    </declare-styleable>
+</resources>

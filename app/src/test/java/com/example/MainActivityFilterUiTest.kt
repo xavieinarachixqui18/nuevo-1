@@ -1,0 +1,176 @@
+package com.example
+
+import android.widget.AutoCompleteTextView
+import androidx.recyclerview.widget.RecyclerView
+import com.example.data.SubassemblyRepository
+import com.example.data.remote.PrototypeApiService
+import com.example.data.remote.SubassemblyDto
+import com.example.ui.MainViewModel
+import com.google.android.material.textfield.TextInputLayout
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import android.os.Looper
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class MainActivityFilterUiTest {
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+        val fakeService = object : PrototypeApiService {
+            override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
+                SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg"),
+                SubassemblyDto("VALVULA", "PR26-003DC", "DETENIDO", "https://example.com/2.jpg"),
+                SubassemblyDto("SENSOR", "PR26-001NV", "NO REVISADO", "https://example.com/3.jpg"),
+                SubassemblyDto("BOMBA", "PR25-002EN", "VALIDADO", "https://example.com/4.jpg"),
+            )
+        }
+        MainActivity.viewModelFactoryOverride = MainViewModel.Factory(
+            SubassemblyRepository(fakeService, testDispatcher),
+        )
+    }
+
+    @After
+    fun tearDown() {
+        MainActivity.viewModelFactoryOverride = null
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `selecting year, month, and prototype keeps all parent dropdown texts visible`() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity = controller.get()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val dropdownYear = activity.findViewById<AutoCompleteTextView>(R.id.dropdownYear)
+        val dropdownMonth = activity.findViewById<AutoCompleteTextView>(R.id.dropdownMonth)
+        val dropdownPrototype = activity.findViewById<AutoCompleteTextView>(R.id.dropdownPrototype)
+        val tilMonth = activity.findViewById<TextInputLayout>(R.id.tilMonth)
+        val tilPrototype = activity.findViewById<TextInputLayout>(R.id.tilPrototype)
+        val recyclerView = activity.findViewById<RecyclerView>(R.id.rvComponents)
+
+        // Inicialmente: solo Año habilitado, nada seleccionado
+        assertTrue(dropdownYear.adapter.count == 2)
+        assertFalse(tilMonth.isEnabled)
+        assertFalse(tilPrototype.isEnabled)
+
+        // 1. Seleccionar Año 2026
+        val yearPos = (0 until dropdownYear.adapter.count)
+            .first { dropdownYear.adapter.getItem(it).toString() == "2026" }
+        dropdownYear.onItemClickListener.onItemClick(
+            null,
+            null,
+            yearPos,
+            dropdownYear.adapter.getItemId(yearPos),
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("2026", dropdownYear.text.toString())
+        assertEquals("", dropdownMonth.text.toString())
+        assertEquals("", dropdownPrototype.text.toString())
+        assertTrue(tilMonth.isEnabled)
+        assertFalse(tilPrototype.isEnabled)
+
+        // 2. Seleccionar Mes Diciembre -> Año debe seguir visible ("2026")
+        val decPos = (0 until dropdownMonth.adapter.count)
+            .first { dropdownMonth.adapter.getItem(it).toString() == "Diciembre" }
+        dropdownMonth.onItemClickListener.onItemClick(
+            null,
+            null,
+            decPos,
+            dropdownMonth.adapter.getItemId(decPos),
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("2026", dropdownYear.text.toString())
+        assertEquals("Diciembre", dropdownMonth.text.toString())
+        assertEquals("", dropdownPrototype.text.toString())
+        assertTrue(tilPrototype.isEnabled)
+
+        // 3. Seleccionar Prototipo PR26-003DC -> Año y Mes deben seguir visibles
+        val protoPos = (0 until dropdownPrototype.adapter.count)
+            .first { dropdownPrototype.adapter.getItem(it).toString() == "PR26-003DC" }
+        dropdownPrototype.onItemClickListener.onItemClick(
+            null,
+            null,
+            protoPos,
+            dropdownPrototype.adapter.getItemId(protoPos),
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("2026", dropdownYear.text.toString())
+        assertEquals("Diciembre", dropdownMonth.text.toString())
+        assertEquals("PR26-003DC", dropdownPrototype.text.toString())
+        assertEquals(2, recyclerView.adapter?.itemCount)
+
+        // 4. Cambiar Mes a Noviembre -> solamente reinicia Prototipo, mantiene Año "2026"
+        val novPos = (0 until dropdownMonth.adapter.count)
+            .first { dropdownMonth.adapter.getItem(it).toString() == "Noviembre" }
+        dropdownMonth.onItemClickListener.onItemClick(
+            null,
+            null,
+            novPos,
+            dropdownMonth.adapter.getItemId(novPos),
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("2026", dropdownYear.text.toString())
+        assertEquals("Noviembre", dropdownMonth.text.toString())
+        assertEquals("", dropdownPrototype.text.toString())
+
+        // 5. Cambiar Año a 2025 -> reinicia solamente Mes y Prototipo
+        val year2025Pos = (0 until dropdownYear.adapter.count)
+            .first { dropdownYear.adapter.getItem(it).toString() == "2025" }
+        dropdownYear.onItemClickListener.onItemClick(
+            null,
+            null,
+            year2025Pos,
+            dropdownYear.adapter.getItemId(year2025Pos),
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("2025", dropdownYear.text.toString())
+        assertEquals("", dropdownMonth.text.toString())
+        assertEquals("", dropdownPrototype.text.toString())
+
+        // Verificar que al tocar el dropdown de Año se abre la lista desplegable
+        dropdownYear.dispatchTouchEvent(
+            android.view.MotionEvent.obtain(
+                0L,
+                0L,
+                android.view.MotionEvent.ACTION_UP,
+                10f,
+                10f,
+                0,
+            ),
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(dropdownYear.isPopupShowing)
+        dropdownYear.dismissDropDown()
+
+        // Verificar que el NoFilterArrayAdapter nunca oculta opciones tras filtrar
+        dropdownYear.adapter.let { adapter ->
+            (adapter as android.widget.Filterable).filter.filter("2025")
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(2, adapter.count)
+        }
+    }
+}
