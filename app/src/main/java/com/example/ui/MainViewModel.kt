@@ -3,8 +3,10 @@ package com.example.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.CachedSubassembliesSnapshot
 import com.example.data.FilterPreferences
 import com.example.data.InMemoryFilterPreferences
+import com.example.data.SavedFilterSelection
 import com.example.data.SubassemblyRepository
 import com.example.domain.MonthInfo
 import com.example.domain.SubassemblyItem
@@ -49,97 +51,138 @@ class MainViewModel(
     private var hasRestoredSavedSelection: Boolean = false
 
     init {
-        refresh()
+        loadInitialData()
+    }
+
+    private fun loadInitialData() {
+        viewModelScope.launch {
+            val savedSelection = runCatching { filterPreferences.loadSelection() }.getOrNull()
+            val cachedSnapshot = runCatching { filterPreferences.loadCachedSubassemblies() }.getOrNull()
+
+            if (cachedSnapshot != null) {
+                applyLoadedItems(
+                    items = cachedSnapshot.items,
+                    updatedTime = cachedSnapshot.lastUpdatedTime,
+                    savedSelection = savedSelection,
+                )
+            } else {
+                fetchFromServer(savedSelection)
+            }
+        }
     }
 
     fun refresh() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-
             val savedSelection = if (!hasRestoredSavedSelection && _uiState.value.selectedYear == null) {
                 runCatching { filterPreferences.loadSelection() }.getOrNull()
             } else {
                 null
             }
+            fetchFromServer(savedSelection)
+        }
+    }
 
-            repository.getSubassemblies()
-                .onSuccess { items ->
-                    allItems = items
-                    hasRestoredSavedSelection = true
-                    val years = items.map { it.year }.distinct().sortedDescending()
+    private suspend fun fetchFromServer(savedSelection: SavedFilterSelection?) {
+        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
-                    val targetYear = _uiState.value.selectedYear ?: savedSelection?.year
-                    val nextYear = targetYear?.takeIf { it in years }
-
-                    val nextMonths = if (nextYear != null) {
-                        monthsForYear(nextYear)
-                    } else {
-                        emptyList()
-                    }
-                    val targetMonthCode = _uiState.value.selectedMonth?.code ?: savedSelection?.monthCode
-                    val nextMonth = targetMonthCode?.let { code ->
-                        nextMonths.firstOrNull { it.code == code }
-                    }
-
-                    val nextPrototypes = if (nextYear != null && nextMonth != null) {
-                        prototypesFor(nextYear, nextMonth)
-                    } else {
-                        emptyList()
-                    }
-                    val targetPrototype = _uiState.value.selectedPrototype ?: savedSelection?.prototypeCode
-                    val nextPrototype = targetPrototype?.takeIf { it in nextPrototypes }
-
-                    val components = if (nextYear != null && nextMonth != null && nextPrototype != null) {
-                        componentsFor(nextYear, nextMonth, nextPrototype)
-                    } else {
-                        emptyList()
-                    }
-                    val nextCliente = if (nextPrototype != null) {
-                        resolveClienteLabel(components)
-                    } else {
-                        null
-                    }
-
-                    if (savedSelection != null &&
-                        (savedSelection.year != nextYear ||
-                            savedSelection.monthCode != nextMonth?.code ||
-                            savedSelection.prototypeCode != nextPrototype)
-                    ) {
-                        persistSelection(nextYear, nextMonth?.code, nextPrototype)
-                    }
-
-                    val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            errorMessage = null,
-                            totalRecordsLoaded = items.size,
-                            lastUpdatedTime = timeFormat.format(Date()),
-                            availableYears = years,
-                            selectedYear = nextYear,
-                            availableMonths = nextMonths,
-                            selectedMonth = nextMonth,
-                            availablePrototypes = nextPrototypes,
-                            selectedPrototype = nextPrototype,
-                            selectedCliente = nextCliente,
-                            filteredComponents = components,
-                            validadoCount = components.count { c -> c.status == ValidationStatus.VALIDADO },
-                            noRevisadoCount = components.count { c -> c.status == ValidationStatus.NO_REVISADO },
-                            detenidoCount = components.count { c -> c.status == ValidationStatus.DETENIDO },
-                            isMusicEnabled = savedSelection?.musicEnabled ?: it.isMusicEnabled,
-                        )
-                    }
+        repository.getSubassemblies()
+            .onSuccess { items ->
+                val timeFormat = SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault())
+                val updatedTime = timeFormat.format(Date())
+                runCatching {
+                    filterPreferences.saveCachedSubassemblies(
+                        CachedSubassembliesSnapshot(
+                            items = items,
+                            lastUpdatedTime = updatedTime,
+                        ),
+                    )
                 }
-                .onFailure { throwable ->
-                    val detail = throwable.localizedMessage ?: "Error de red inesperado"
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            errorMessage = detail,
-                            isMusicEnabled = savedSelection?.musicEnabled ?: it.isMusicEnabled,
-                        )
-                    }
+                applyLoadedItems(
+                    items = items,
+                    updatedTime = updatedTime,
+                    savedSelection = savedSelection,
+                )
+            }
+            .onFailure { throwable ->
+                val detail = throwable.localizedMessage ?: "Error de red inesperado"
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = detail,
+                        isMusicEnabled = savedSelection?.musicEnabled ?: it.isMusicEnabled,
+                    )
                 }
+            }
+    }
+
+    private fun applyLoadedItems(
+        items: List<SubassemblyItem>,
+        updatedTime: String,
+        savedSelection: SavedFilterSelection?,
+    ) {
+        allItems = items
+        hasRestoredSavedSelection = true
+        val years = items.map { it.year }.distinct().sortedDescending()
+
+        val targetYear = _uiState.value.selectedYear ?: savedSelection?.year
+        val nextYear = targetYear?.takeIf { it in years }
+
+        val nextMonths = if (nextYear != null) {
+            monthsForYear(nextYear)
+        } else {
+            emptyList()
+        }
+        val targetMonthCode = _uiState.value.selectedMonth?.code ?: savedSelection?.monthCode
+        val nextMonth = targetMonthCode?.let { code ->
+            nextMonths.firstOrNull { it.code == code }
+        }
+
+        val nextPrototypes = if (nextYear != null && nextMonth != null) {
+            prototypesFor(nextYear, nextMonth)
+        } else {
+            emptyList()
+        }
+        val targetPrototype = _uiState.value.selectedPrototype ?: savedSelection?.prototypeCode
+        val nextPrototype = targetPrototype?.takeIf { it in nextPrototypes }
+
+        val components = if (nextYear != null && nextMonth != null && nextPrototype != null) {
+            componentsFor(nextYear, nextMonth, nextPrototype)
+        } else {
+            emptyList()
+        }
+        val nextCliente = if (nextPrototype != null) {
+            resolveClienteLabel(components)
+        } else {
+            null
+        }
+
+        if (savedSelection != null &&
+            (savedSelection.year != nextYear ||
+                savedSelection.monthCode != nextMonth?.code ||
+                savedSelection.prototypeCode != nextPrototype)
+        ) {
+            persistSelection(nextYear, nextMonth?.code, nextPrototype)
+        }
+
+        _uiState.update {
+            it.copy(
+                isLoading = false,
+                errorMessage = null,
+                totalRecordsLoaded = items.size,
+                lastUpdatedTime = updatedTime,
+                availableYears = years,
+                selectedYear = nextYear,
+                availableMonths = nextMonths,
+                selectedMonth = nextMonth,
+                availablePrototypes = nextPrototypes,
+                selectedPrototype = nextPrototype,
+                selectedCliente = nextCliente,
+                filteredComponents = components,
+                validadoCount = components.count { c -> c.status == ValidationStatus.VALIDADO },
+                noRevisadoCount = components.count { c -> c.status == ValidationStatus.NO_REVISADO },
+                detenidoCount = components.count { c -> c.status == ValidationStatus.DETENIDO },
+                isMusicEnabled = savedSelection?.musicEnabled ?: it.isMusicEnabled,
+            )
         }
     }
 

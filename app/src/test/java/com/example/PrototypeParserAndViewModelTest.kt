@@ -147,4 +147,91 @@ class PrototypeParserAndViewModelTest {
         advanceUntilIdle()
         assertEquals(false, thirdSession.uiState.value.isMusicEnabled)
     }
+
+    @Test
+    fun `reopening app uses cached data without network call and updates only on manual refresh`() = runTest {
+        var fetchCalls = 0
+        var serverItems = listOf(
+            SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "JCI"),
+        )
+        val fakeService = object : PrototypeApiService {
+            override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> {
+                fetchCalls++
+                return serverItems
+            }
+        }
+        val prefs = InMemoryFilterPreferences()
+
+        // Primera apertura: consulta el servidor y guarda caché
+        val firstSession = MainViewModel(SubassemblyRepository(fakeService, testDispatcher), prefs)
+        advanceUntilIdle()
+        assertEquals(1, fetchCalls)
+        assertEquals(1, firstSession.uiState.value.totalRecordsLoaded)
+
+        firstSession.selectYear(2026)
+        val december = firstSession.uiState.value.availableMonths.first { it.code == "DC" }
+        firstSession.selectMonth(december)
+        firstSession.selectPrototype("PR26-003DC")
+        advanceUntilIdle()
+
+        // Cambian los datos en el servidor mientras la app está cerrada
+        serverItems = listOf(
+            SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "JCI"),
+            SubassemblyDto("COMPRESOR", "PR26-003DC", "DETENIDO", "https://example.com/2.jpg", "JCI"),
+        )
+
+        // Segunda apertura: debe cargar la última información guardada SIN llamar a la API
+        val secondSession = MainViewModel(SubassemblyRepository(fakeService, testDispatcher), prefs)
+        advanceUntilIdle()
+        assertEquals(1, fetchCalls)
+        assertEquals(1, secondSession.uiState.value.totalRecordsLoaded)
+        assertEquals(1, secondSession.uiState.value.filteredComponents.size)
+        assertEquals("JCI", secondSession.uiState.value.selectedCliente)
+
+        // Solo al presionar ACTUALIZAR (refresh) vuelve a consultar al servidor y actualiza la caché
+        secondSession.refresh()
+        advanceUntilIdle()
+        assertEquals(2, fetchCalls)
+        assertEquals(2, secondSession.uiState.value.totalRecordsLoaded)
+        assertEquals(2, secondSession.uiState.value.filteredComponents.size)
+        assertEquals(1, secondSession.uiState.value.detenidoCount)
+
+        // Tercera apertura: ya refleja los 2 componentes guardados sin volver a consultar red
+        val thirdSession = MainViewModel(SubassemblyRepository(fakeService, testDispatcher), prefs)
+        advanceUntilIdle()
+        assertEquals(2, fetchCalls)
+        assertEquals(2, thirdSession.uiState.value.totalRecordsLoaded)
+    }
+
+    @Test
+    fun `manual refresh failure preserves cached records and selected prototype`() = runTest {
+        var shouldFail = false
+        val fakeService = object : PrototypeApiService {
+            override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> {
+                if (shouldFail) throw RuntimeException("Sin conexión")
+                return listOf(
+                    SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "JCI"),
+                )
+            }
+        }
+        val prefs = InMemoryFilterPreferences()
+
+        val session = MainViewModel(SubassemblyRepository(fakeService, testDispatcher), prefs)
+        advanceUntilIdle()
+        session.selectYear(2026)
+        val december = session.uiState.value.availableMonths.first { it.code == "DC" }
+        session.selectMonth(december)
+        session.selectPrototype("PR26-003DC")
+        advanceUntilIdle()
+
+        shouldFail = true
+        session.refresh()
+        advanceUntilIdle()
+
+        val state = session.uiState.value
+        assertEquals("Sin conexión", state.errorMessage)
+        assertEquals(1, state.totalRecordsLoaded)
+        assertEquals(1, state.filteredComponents.size)
+        assertEquals("JCI", state.selectedCliente)
+    }
 }

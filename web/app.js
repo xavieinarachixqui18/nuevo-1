@@ -3,6 +3,7 @@ const API_URL =
   "https://script.google.com/macros/s/AKfycbz7esFGdmdXYuX2IlCacg7lCxVwHKkVHQQdMtIFj61VLfVz7W0FZIRC_bgDAdMHwmx7/exec";
 
 const STORAGE_KEY = "status_prototipos_prefs_v1";
+const CACHE_KEY = "status_prototipos_cache_v1";
 
 const MONTH_MAP = {
   EN: { code: "EN", name: "Enero", order: 1 },
@@ -120,6 +121,55 @@ function savePreferences(prefs) {
   } catch {
     // Ignorar errores de almacenamiento restringido
   }
+}
+
+function loadCachedData() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.items)) return null;
+    const restoredItems = parsed.items.map((item) => ({
+      ...item,
+      imageCandidates: buildImageCandidates(item.rawImageUrl),
+    }));
+    return {
+      items: restoredItems,
+      lastUpdatedTime: typeof parsed.lastUpdatedTime === "string" ? parsed.lastUpdatedTime : "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedData(items, lastUpdatedTime) {
+  try {
+    const compactItems = items.map((item) => ({
+      id: item.id,
+      componentName: item.componentName,
+      prototypeCode: item.prototypeCode,
+      year: item.year,
+      month: item.month,
+      status: item.status,
+      statusLabel: item.statusLabel,
+      cliente: item.cliente,
+      rawImageUrl: item.rawImageUrl,
+    }));
+    localStorage.setItem(
+      CACHE_KEY,
+      JSON.stringify({
+        lastUpdatedTime,
+        items: compactItems,
+      })
+    );
+  } catch {
+    // Ignorar errores de cuota/almacenamiento
+  }
+}
+
+function formatTimestamp(date) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
 // Estado de la aplicación
@@ -540,6 +590,30 @@ function closeImageModal() {
   dom.imageModal.classList.add("hidden");
 }
 
+function applyLoadedItems(items, updatedTime, saved) {
+  state.allItems = items;
+  state.hasRestoredSavedSelection = true;
+
+  const years = getAvailableYears();
+  const targetYear = state.selectedYear != null ? state.selectedYear : saved?.year;
+  state.selectedYear = years.includes(targetYear) ? targetYear : null;
+
+  const months = getAvailableMonths(state.selectedYear);
+  const targetMonthCode = state.selectedMonth ? state.selectedMonth.code : saved?.monthCode;
+  state.selectedMonth = months.find((m) => m.code === targetMonthCode) || null;
+
+  const protos = getAvailablePrototypes(state.selectedYear, state.selectedMonth);
+  const targetProto = state.selectedPrototype || saved?.prototypeCode;
+  state.selectedPrototype = protos.includes(targetProto) ? targetProto : null;
+  state.selectedCliente = state.selectedPrototype ? resolveClienteLabel(getFilteredComponents()) : null;
+
+  persistCurrentSelection();
+
+  state.lastUpdatedTime = updatedTime;
+  state.isLoading = false;
+  state.errorMessage = null;
+}
+
 async function fetchData() {
   state.isLoading = true;
   state.errorMessage = null;
@@ -594,33 +668,9 @@ async function fetchData() {
       });
     });
 
-    state.allItems = items;
-    state.hasRestoredSavedSelection = true;
-
-    const years = getAvailableYears();
-    const targetYear = state.selectedYear != null ? state.selectedYear : saved?.year;
-    state.selectedYear = years.includes(targetYear) ? targetYear : null;
-
-    const months = getAvailableMonths(state.selectedYear);
-    const targetMonthCode = state.selectedMonth ? state.selectedMonth.code : saved?.monthCode;
-    state.selectedMonth = months.find((m) => m.code === targetMonthCode) || null;
-
-    const protos = getAvailablePrototypes(state.selectedYear, state.selectedMonth);
-    const targetProto = state.selectedPrototype || saved?.prototypeCode;
-    state.selectedPrototype = protos.includes(targetProto) ? targetProto : null;
-    state.selectedCliente = state.selectedPrototype ? resolveClienteLabel(getFilteredComponents()) : null;
-
-    persistCurrentSelection();
-
-    const now = new Date();
-    state.lastUpdatedTime = now.toLocaleTimeString("es-MX", {
-      hour12: false,
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
-    state.isLoading = false;
-    state.errorMessage = null;
+    const updatedTime = formatTimestamp(new Date());
+    saveCachedData(items, updatedTime);
+    applyLoadedItems(items, updatedTime, saved);
     render();
   } catch (err) {
     state.isLoading = false;
@@ -794,9 +844,16 @@ function init() {
     flakeCount: 18,
   });
 
-  render();
-  syncAudioPlayback();
-  fetchData();
+  const cached = loadCachedData();
+  if (cached) {
+    applyLoadedItems(cached.items, cached.lastUpdatedTime, prefs);
+    render();
+    syncAudioPlayback();
+  } else {
+    render();
+    syncAudioPlayback();
+    fetchData();
+  }
 }
 
 init();
