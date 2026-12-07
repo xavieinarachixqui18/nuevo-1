@@ -100,16 +100,17 @@ function attachImageWithFallbacks(imgEl, candidates, altText) {
 function loadPreferences() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { year: null, monthCode: null, prototypeCode: null, musicEnabled: true };
+    if (!raw) return { year: null, monthCode: null, prototypeCode: null, cliente: null, musicEnabled: true };
     const parsed = JSON.parse(raw);
     return {
       year: typeof parsed.year === "number" ? parsed.year : null,
       monthCode: typeof parsed.monthCode === "string" ? parsed.monthCode : null,
       prototypeCode: typeof parsed.prototypeCode === "string" ? parsed.prototypeCode : null,
+      cliente: typeof parsed.cliente === "string" ? parsed.cliente : null,
       musicEnabled: typeof parsed.musicEnabled === "boolean" ? parsed.musicEnabled : true,
     };
   } catch {
-    return { year: null, monthCode: null, prototypeCode: null, musicEnabled: true };
+    return { year: null, monthCode: null, prototypeCode: null, cliente: null, musicEnabled: true };
   }
 }
 
@@ -130,6 +131,7 @@ const state = {
   selectedYear: null,
   selectedMonth: null,
   selectedPrototype: null,
+  selectedCliente: null,
   musicEnabled: true,
   hasRestoredSavedSelection: false,
 };
@@ -154,6 +156,9 @@ const dom = {
   btnDropdownPrototype: document.getElementById("btnDropdownPrototype"),
   valDropdownPrototype: document.getElementById("valDropdownPrototype"),
   menuPrototype: document.getElementById("menuPrototype"),
+
+  clienteDisplayBox: document.getElementById("clienteDisplayBox"),
+  valDropdownCliente: document.getElementById("valDropdownCliente"),
 
   summaryStrip: document.getElementById("summaryStrip"),
   summaryTitle: document.getElementById("summaryTitle"),
@@ -203,6 +208,12 @@ function getAvailablePrototypes(year, month) {
         .map((i) => i.prototypeCode)
     ),
   ].sort();
+}
+
+function resolveClienteLabel(components) {
+  if (!components || components.length === 0) return null;
+  const named = [...new Set(components.map((c) => c.cliente).filter((c) => c && c !== "SIN CLIENTE"))];
+  return named.length > 0 ? named.join(", ") : "SIN CLIENTE";
 }
 
 function getFilteredComponents() {
@@ -332,7 +343,7 @@ function render() {
     dom.valDropdownYear.textContent = String(state.selectedYear);
     dom.valDropdownYear.classList.remove("is-placeholder");
   } else {
-    dom.valDropdownYear.textContent = "Selecciona año";
+    dom.valDropdownYear.textContent = "Año";
     dom.valDropdownYear.classList.add("is-placeholder");
   }
   populateDropdown(
@@ -346,6 +357,7 @@ function render() {
       state.selectedYear = nextYear;
       state.selectedMonth = null;
       state.selectedPrototype = null;
+      state.selectedCliente = null;
       persistCurrentSelection();
       render();
     }
@@ -371,6 +383,7 @@ function render() {
       state.hasRestoredSavedSelection = true;
       state.selectedMonth = nextMonth;
       state.selectedPrototype = null;
+      state.selectedCliente = null;
       persistCurrentSelection();
       render();
     }
@@ -399,12 +412,25 @@ function render() {
     }
   );
 
-  // Lista de componentes y estados
+  // Lista de componentes y cliente derivado automáticamente del Prototipo
   const components = getFilteredComponents();
-  const hasPrototype = Boolean(state.selectedPrototype);
-  dom.summaryStrip.classList.toggle("hidden", !(hasPrototype && components.length > 0));
+  state.selectedCliente = state.selectedPrototype ? resolveClienteLabel(components) : null;
 
-  if (hasPrototype) {
+  // 4. Campo de solo lectura Cliente
+  const hasCliente = Boolean(state.selectedPrototype && state.selectedCliente);
+  dom.clienteDisplayBox.classList.toggle("is-disabled", !hasCliente);
+  if (hasCliente) {
+    dom.valDropdownCliente.textContent = state.selectedCliente;
+    dom.valDropdownCliente.classList.remove("is-placeholder");
+  } else {
+    dom.valDropdownCliente.textContent = "Cliente";
+    dom.valDropdownCliente.classList.add("is-placeholder");
+  }
+
+  const hasPrototypeSelected = Boolean(state.selectedPrototype);
+  dom.summaryStrip.classList.toggle("hidden", !(hasPrototypeSelected && components.length > 0));
+
+  if (hasPrototypeSelected) {
     const vCount = components.filter((c) => c.status === "VALIDADO").length;
     const nrCount = components.filter((c) => c.status === "NO_REVISADO").length;
     const dCount = components.filter((c) => c.status === "DETENIDO").length;
@@ -431,7 +457,7 @@ function render() {
       dom.emptyBody.textContent = "No se encontraron prototipos válidos en la respuesta del servidor.";
     } else if (!state.selectedPrototype) {
       dom.emptyTitle.textContent = "Selecciona un prototipo";
-      dom.emptyBody.textContent = "Elige Año, Mes y Prototipo en las listas superiores para consultar sus subensambles.";
+      dom.emptyBody.textContent = "Elige Año, Mes y Prototipo en las listas superiores para ver el cliente y el estatus de cada subensamble.";
     } else {
       dom.emptyTitle.textContent = "Sin componentes";
       dom.emptyBody.textContent = "Este prototipo no tiene componentes registrados.";
@@ -553,6 +579,7 @@ async function fetchData() {
       if (!parsed) return;
 
       const statusInfo = parseStatus(dto.estatus);
+      const rawCliente = String(dto.cliente ?? dto.Cliente ?? dto.CLIENTE ?? "").trim();
       items.push({
         id: `${parsed.prototypeCode}_${rawComp}_${index}`,
         componentName: rawComp || "SIN NOMBRE",
@@ -561,6 +588,7 @@ async function fetchData() {
         month: parsed.month,
         status: statusInfo.status,
         statusLabel: statusInfo.label,
+        cliente: rawCliente || "SIN CLIENTE",
         rawImageUrl: String(dto.imagen || "").trim(),
         imageCandidates: buildImageCandidates(dto.imagen),
       });
@@ -580,6 +608,7 @@ async function fetchData() {
     const protos = getAvailablePrototypes(state.selectedYear, state.selectedMonth);
     const targetProto = state.selectedPrototype || saved?.prototypeCode;
     state.selectedPrototype = protos.includes(targetProto) ? targetProto : null;
+    state.selectedCliente = state.selectedPrototype ? resolveClienteLabel(getFilteredComponents()) : null;
 
     persistCurrentSelection();
 

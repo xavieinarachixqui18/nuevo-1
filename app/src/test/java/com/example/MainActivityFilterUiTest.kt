@@ -37,10 +37,11 @@ class MainActivityFilterUiTest {
         Dispatchers.setMain(testDispatcher)
         val fakeService = object : PrototypeApiService {
             override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
-                SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg"),
-                SubassemblyDto("VALVULA", "PR26-003DC", "DETENIDO", "https://example.com/2.jpg"),
-                SubassemblyDto("SENSOR", "PR26-001NV", "NO REVISADO", "https://example.com/3.jpg"),
-                SubassemblyDto("BOMBA", "PR25-002EN", "VALIDADO", "https://example.com/4.jpg"),
+                SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "MABE"),
+                SubassemblyDto("VALVULA", "PR26-003DC", "DETENIDO", "https://example.com/2.jpg", "MABE"),
+                SubassemblyDto("COMPRESOR", "PR26-003DC", "VALIDADO", "https://example.com/5.jpg", "WHIRLPOOL"),
+                SubassemblyDto("SENSOR", "PR26-001NV", "NO REVISADO", "https://example.com/3.jpg", "LG"),
+                SubassemblyDto("BOMBA", "PR25-002EN", "VALIDADO", "https://example.com/4.jpg", "MABE"),
             )
         }
         MainActivity.viewModelFactoryOverride = MainViewModel.Factory(
@@ -63,14 +64,17 @@ class MainActivityFilterUiTest {
         val dropdownYear = activity.findViewById<AutoCompleteTextView>(R.id.dropdownYear)
         val dropdownMonth = activity.findViewById<AutoCompleteTextView>(R.id.dropdownMonth)
         val dropdownPrototype = activity.findViewById<AutoCompleteTextView>(R.id.dropdownPrototype)
+        val tvClienteValue = activity.findViewById<com.google.android.material.textfield.TextInputEditText>(R.id.tvClienteValue)
         val tilMonth = activity.findViewById<TextInputLayout>(R.id.tilMonth)
         val tilPrototype = activity.findViewById<TextInputLayout>(R.id.tilPrototype)
+        val tilCliente = activity.findViewById<TextInputLayout>(R.id.tilCliente)
         val recyclerView = activity.findViewById<RecyclerView>(R.id.rvComponents)
 
         // Inicialmente: solo Año habilitado, nada seleccionado
         assertTrue(dropdownYear.adapter.count == 2)
         assertFalse(tilMonth.isEnabled)
         assertFalse(tilPrototype.isEnabled)
+        assertFalse(tilCliente.isEnabled)
 
         // 1. Seleccionar Año 2026
         val yearPos = (0 until dropdownYear.adapter.count)
@@ -86,8 +90,10 @@ class MainActivityFilterUiTest {
         assertEquals("2026", dropdownYear.text.toString())
         assertEquals("", dropdownMonth.text.toString())
         assertEquals("", dropdownPrototype.text.toString())
+        assertEquals("", tvClienteValue.text.toString())
         assertTrue(tilMonth.isEnabled)
         assertFalse(tilPrototype.isEnabled)
+        assertFalse(tilCliente.isEnabled)
 
         // 2. Seleccionar Mes Diciembre -> Año debe seguir visible ("2026")
         val decPos = (0 until dropdownMonth.adapter.count)
@@ -103,9 +109,11 @@ class MainActivityFilterUiTest {
         assertEquals("2026", dropdownYear.text.toString())
         assertEquals("Diciembre", dropdownMonth.text.toString())
         assertEquals("", dropdownPrototype.text.toString())
+        assertEquals("", tvClienteValue.text.toString())
         assertTrue(tilPrototype.isEnabled)
+        assertFalse(tilCliente.isEnabled)
 
-        // 3. Seleccionar Prototipo PR26-003DC -> Año y Mes deben seguir visibles
+        // 3. Seleccionar Prototipo PR26-003DC -> muestra componentes y el cliente automáticamente
         val protoPos = (0 until dropdownPrototype.adapter.count)
             .first { dropdownPrototype.adapter.getItem(it).toString() == "PR26-003DC" }
         dropdownPrototype.onItemClickListener.onItemClick(
@@ -119,9 +127,11 @@ class MainActivityFilterUiTest {
         assertEquals("2026", dropdownYear.text.toString())
         assertEquals("Diciembre", dropdownMonth.text.toString())
         assertEquals("PR26-003DC", dropdownPrototype.text.toString())
-        assertEquals(2, recyclerView.adapter?.itemCount)
+        assertTrue(tilCliente.isEnabled)
+        assertEquals("MABE, WHIRLPOOL", tvClienteValue.text.toString())
+        assertEquals(3, recyclerView.adapter?.itemCount)
 
-        // 4. Cambiar Mes a Noviembre -> solamente reinicia Prototipo, mantiene Año "2026"
+        // 4. Cambiar Mes a Noviembre -> reinicia Prototipo y Cliente
         val novPos = (0 until dropdownMonth.adapter.count)
             .first { dropdownMonth.adapter.getItem(it).toString() == "Noviembre" }
         dropdownMonth.onItemClickListener.onItemClick(
@@ -135,8 +145,9 @@ class MainActivityFilterUiTest {
         assertEquals("2026", dropdownYear.text.toString())
         assertEquals("Noviembre", dropdownMonth.text.toString())
         assertEquals("", dropdownPrototype.text.toString())
+        assertEquals("", tvClienteValue.text.toString())
 
-        // 5. Cambiar Año a 2025 -> reinicia solamente Mes y Prototipo
+        // 5. Cambiar Año a 2025 -> reinicia Mes, Prototipo y Cliente
         val year2025Pos = (0 until dropdownYear.adapter.count)
             .first { dropdownYear.adapter.getItem(it).toString() == "2025" }
         dropdownYear.onItemClickListener.onItemClick(
@@ -150,6 +161,7 @@ class MainActivityFilterUiTest {
         assertEquals("2025", dropdownYear.text.toString())
         assertEquals("", dropdownMonth.text.toString())
         assertEquals("", dropdownPrototype.text.toString())
+        assertEquals("", tvClienteValue.text.toString())
 
         // Verificar que al tocar el dropdown de Año se abre la lista desplegable
         dropdownYear.dispatchTouchEvent(

@@ -69,13 +69,13 @@ class PrototypeParserAndViewModelTest {
     }
 
     @Test
-    fun `cascading filters update months, prototypes, and components`() = runTest {
+    fun `cascading filters update months, prototypes, automatic cliente display, and components`() = runTest {
         val fakeService = object : PrototypeApiService {
             override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
-                SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg"),
-                SubassemblyDto("VALVULA", "PR26-003DC", "DETENIDO", "https://example.com/2.jpg"),
-                SubassemblyDto("SENSOR", "PR26-001NV", "NO REVISADO", "https://example.com/3.jpg"),
-                SubassemblyDto("BOMBA", "PR25-002EN", "VALIDADO", "https://example.com/4.jpg"),
+                SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "JCI"),
+                SubassemblyDto("VALVULA", "PR26-003DC", "DETENIDO", "https://example.com/2.jpg", "JCI"),
+                SubassemblyDto("SENSOR", "PR26-001NV", "NO REVISADO", "https://example.com/3.jpg", "LG"),
+                SubassemblyDto("BOMBA", "PR25-002EN", "VALIDADO", "https://example.com/4.jpg", "MABE"),
             )
         }
 
@@ -89,14 +89,18 @@ class PrototypeParserAndViewModelTest {
         state = viewModel.uiState.value
         assertEquals(listOf("Noviembre", "Diciembre"), state.availableMonths.map { it.name })
         assertNull(state.selectedMonth)
+        assertNull(state.selectedCliente)
 
         val december = state.availableMonths.first { it.code == "DC" }
         viewModel.selectMonth(december)
         state = viewModel.uiState.value
         assertEquals(listOf("PR26-003DC"), state.availablePrototypes)
+        assertNull(state.selectedCliente)
 
+        // Al seleccionar PR26-003DC muestra inmediatamente componentes y nombre del cliente (JCI)
         viewModel.selectPrototype("PR26-003DC")
         state = viewModel.uiState.value
+        assertEquals("JCI", state.selectedCliente)
         assertEquals(2, state.filteredComponents.size)
         assertEquals(1, state.validadoCount)
         assertEquals(0, state.noRevisadoCount)
@@ -107,9 +111,9 @@ class PrototypeParserAndViewModelTest {
     fun `last selection in dropdowns persists and restores in a new ViewModel instance`() = runTest {
         val fakeService = object : PrototypeApiService {
             override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
-                SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg"),
-                SubassemblyDto("VALVULA", "PR26-003DC", "DETENIDO", "https://example.com/2.jpg"),
-                SubassemblyDto("SENSOR", "PR26-001NV", "NO REVISADO", "https://example.com/3.jpg"),
+                SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "JCI"),
+                SubassemblyDto("VALVULA", "PR26-003DC", "DETENIDO", "https://example.com/2.jpg", "JCI"),
+                SubassemblyDto("SENSOR", "PR26-001NV", "NO REVISADO", "https://example.com/3.jpg", "LG"),
             )
         }
         val prefs = InMemoryFilterPreferences()
@@ -131,6 +135,7 @@ class PrototypeParserAndViewModelTest {
         assertEquals(2026, restored.selectedYear)
         assertEquals("DC", restored.selectedMonth?.code)
         assertEquals("PR26-003DC", restored.selectedPrototype)
+        assertEquals("JCI", restored.selectedCliente)
         assertEquals(2, restored.filteredComponents.size)
         assertEquals(true, restored.isMusicEnabled)
 

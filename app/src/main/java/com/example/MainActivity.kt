@@ -106,6 +106,10 @@ class MainActivity : AppCompatActivity() {
         binding.tilYear.setEndIconTintList(null)
         binding.tilMonth.setEndIconTintList(null)
         binding.tilPrototype.setEndIconTintList(null)
+
+        binding.dropdownYear.setDropDownBackgroundDrawable(ColorDrawable(Color.WHITE))
+        binding.dropdownMonth.setDropDownBackgroundDrawable(ColorDrawable(Color.WHITE))
+        binding.dropdownPrototype.setDropDownBackgroundDrawable(ColorDrawable(Color.WHITE))
     }
 
     private fun setupRecyclerView() {
@@ -276,6 +280,15 @@ class MainActivity : AppCompatActivity() {
         val prototypeText = state.selectedPrototype.orEmpty()
         if (binding.dropdownPrototype.text?.toString() != prototypeText) {
             binding.dropdownPrototype.setText(prototypeText, false)
+        }
+
+        // 4. Campo de solo lectura Cliente (mostrado automáticamente según Prototipo)
+        val clienteEnabled = state.selectedPrototype != null && !state.selectedCliente.isNullOrBlank()
+        binding.tilCliente.isEnabled = clienteEnabled
+        binding.tvClienteValue.isEnabled = clienteEnabled
+        val clienteText = state.selectedCliente.orEmpty()
+        if (binding.tvClienteValue.text?.toString() != clienteText) {
+            binding.tvClienteValue.setText(clienteText)
         }
 
         // Resumen de estatus del prototipo seleccionado

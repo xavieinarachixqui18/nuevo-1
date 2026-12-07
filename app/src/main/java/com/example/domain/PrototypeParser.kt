@@ -30,6 +30,7 @@ data class SubassemblyItem(
     val status: ValidationStatus,
     val statusLabel: String,
     val imageUrl: String,
+    val cliente: String = "SIN CLIENTE",
 )
 
 object PrototypeParser {

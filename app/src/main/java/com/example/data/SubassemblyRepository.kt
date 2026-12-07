@@ -26,6 +26,7 @@ class SubassemblyRepository(
                 val parsed = PrototypeParser.parsePrototypeCode(rawPrototype) ?: return@mapIndexedNotNull null
                 val (status, statusLabel) = PrototypeParser.parseStatus(dto.estatus)
                 val normalizedImageUrl = normalizeImageUrl(dto.imagen)
+                val clienteName = dto.resolvedCliente().ifEmpty { "SIN CLIENTE" }
 
                 SubassemblyItem(
                     id = "${parsed.prototypeCode}_${rawComponent}_$index",
@@ -36,6 +37,7 @@ class SubassemblyRepository(
                     status = status,
                     statusLabel = statusLabel,
                     imageUrl = normalizedImageUrl,
+                    cliente = clienteName,
                 )
             }
         }

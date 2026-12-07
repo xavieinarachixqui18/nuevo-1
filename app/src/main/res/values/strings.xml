@@ -11,10 +11,12 @@
     <string name="hint_month">Seleccionar mes</string>
     <string name="label_prototype">Prototipo</string>
     <string name="hint_prototype">Seleccionar prototipo</string>
+    <string name="label_cliente">Cliente</string>
+    <string name="hint_cliente">Cliente del prototipo</string>
     <string name="components_section_title">Componentes del prototipo</string>
     <string name="loading_message">Cargando datos desde el servidor…</string>
     <string name="empty_select_filters_title">Selecciona un prototipo</string>
-    <string name="empty_select_filters_body">Elige Año, Mes y Prototipo en las listas superiores para consultar el estatus de cada subensamble.</string>
+    <string name="empty_select_filters_body">Elige Año, Mes y Prototipo en las listas superiores para ver el cliente y el estatus de cada subensamble.</string>
     <string name="empty_no_components_title">Sin componentes registrados</string>
     <string name="empty_no_components_body">No se encontraron componentes para el prototipo seleccionado.</string>
     <string name="empty_no_data_title">Sin datos disponibles</string>

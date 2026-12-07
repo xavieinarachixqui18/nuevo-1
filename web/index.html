@@ -42,9 +42,9 @@
       <div class="progress-indicator"></div>
     </div>
 
-    <!-- Cascading Filters: Centered Año above Mes | Prototipo -->
+    <!-- Cascading Filters: Año | Mes above Prototipo | Cliente -->
     <section class="filters-section" aria-label="Filtros de prototipos">
-      <div class="filter-row-year">
+      <div class="filter-row-split">
         <div class="dropdown-field" id="dropdownFieldYear">
           <span class="dropdown-floating-label">Año</span>
           <button
@@ -55,16 +55,14 @@
             aria-expanded="false"
             disabled
           >
-            <span class="dropdown-value is-placeholder" id="valDropdownYear">Selecciona año</span>
+            <span class="dropdown-value is-placeholder" id="valDropdownYear">Año</span>
             <span class="dropdown-arrow-box" aria-hidden="true">
               <svg viewBox="0 0 24 24"><path fill="#FFFFFF" d="M7 10l5 5 5-5z"/></svg>
             </span>
           </button>
           <ul class="dropdown-menu hidden" id="menuYear" role="listbox" aria-label="Lista de años"></ul>
         </div>
-      </div>
 
-      <div class="filter-row-split">
         <div class="dropdown-field" id="dropdownFieldMonth">
           <span class="dropdown-floating-label">Mes</span>
           <button
@@ -82,7 +80,9 @@
           </button>
           <ul class="dropdown-menu hidden" id="menuMonth" role="listbox" aria-label="Lista de meses"></ul>
         </div>
+      </div>
 
+      <div class="filter-row-split filter-row-second">
         <div class="dropdown-field" id="dropdownFieldPrototype">
           <span class="dropdown-floating-label">Prototipo</span>
           <button
@@ -99,6 +99,17 @@
             </span>
           </button>
           <ul class="dropdown-menu hidden" id="menuPrototype" role="listbox" aria-label="Lista de prototipos"></ul>
+        </div>
+
+        <div class="dropdown-field" id="dropdownFieldCliente">
+          <span class="dropdown-floating-label">Cliente</span>
+          <div
+            class="dropdown-trigger cliente-display-box is-disabled"
+            id="clienteDisplayBox"
+            aria-label="Cliente del prototipo"
+          >
+            <span class="dropdown-value is-placeholder" id="valDropdownCliente">Cliente</span>
+          </div>
         </div>
       </div>
     </section>
@@ -123,7 +134,7 @@
           <path fill="currentColor" d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/>
         </svg>
         <h2 class="state-title" id="emptyTitle">Selecciona un prototipo</h2>
-        <p class="state-body" id="emptyBody">Elige Año, Mes y Prototipo en las listas superiores para consultar sus subensambles.</p>
+        <p class="state-body" id="emptyBody">Elige Año, Mes, Prototipo y Cliente en las listas superiores para consultar sus subensambles.</p>
       </div>
 
       <!-- Error State -->

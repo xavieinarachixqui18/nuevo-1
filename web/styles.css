@@ -166,20 +166,13 @@ body {
   background: var(--surface);
 }
 
-.filter-row-year {
-  display: flex;
-  justify-content: center;
-}
-
-.filter-row-year .dropdown-field {
-  width: 54%;
-  min-width: 170px;
-}
-
 .filter-row-split {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+
+.filter-row-second {
   margin-top: 9px;
 }
 
@@ -224,10 +217,16 @@ body {
   border-width: 2px;
 }
 
-.dropdown-trigger:disabled {
+.dropdown-trigger:disabled,
+.cliente-display-box.is-disabled {
   opacity: 0.48;
   cursor: not-allowed;
   border-color: #C7B3B3;
+}
+
+.cliente-display-box {
+  cursor: default;
+  padding: 4px 8px;
 }
 
 /* 30% larger (13 -> 17px), centered, bold */
@@ -244,7 +243,8 @@ body {
   color: var(--on-surface);
 }
 
-#valDropdownMonth {
+#valDropdownMonth,
+#valDropdownCliente {
   text-transform: uppercase;
 }
 
@@ -305,7 +305,8 @@ body {
   text-overflow: ellipsis;
 }
 
-#menuMonth .dropdown-option {
+#menuMonth .dropdown-option,
+#menuCliente .dropdown-option {
   text-transform: uppercase;
 }
 

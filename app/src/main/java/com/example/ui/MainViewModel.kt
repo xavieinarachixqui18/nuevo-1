@@ -29,6 +29,7 @@ data class MainUiState(
     val selectedMonth: MonthInfo? = null,
     val availablePrototypes: List<String> = emptyList(),
     val selectedPrototype: String? = null,
+    val selectedCliente: String? = null,
     val filteredComponents: List<SubassemblyItem> = emptyList(),
     val validadoCount: Int = 0,
     val noRevisadoCount: Int = 0,
@@ -93,6 +94,11 @@ class MainViewModel(
                     } else {
                         emptyList()
                     }
+                    val nextCliente = if (nextPrototype != null) {
+                        resolveClienteLabel(components)
+                    } else {
+                        null
+                    }
 
                     if (savedSelection != null &&
                         (savedSelection.year != nextYear ||
@@ -115,6 +121,7 @@ class MainViewModel(
                             selectedMonth = nextMonth,
                             availablePrototypes = nextPrototypes,
                             selectedPrototype = nextPrototype,
+                            selectedCliente = nextCliente,
                             filteredComponents = components,
                             validadoCount = components.count { c -> c.status == ValidationStatus.VALIDADO },
                             noRevisadoCount = components.count { c -> c.status == ValidationStatus.NO_REVISADO },
@@ -157,6 +164,7 @@ class MainViewModel(
                 selectedMonth = null,
                 availablePrototypes = emptyList(),
                 selectedPrototype = null,
+                selectedCliente = null,
                 filteredComponents = emptyList(),
                 validadoCount = 0,
                 noRevisadoCount = 0,
@@ -177,6 +185,7 @@ class MainViewModel(
                 selectedMonth = month,
                 availablePrototypes = prototypes,
                 selectedPrototype = null,
+                selectedCliente = null,
                 filteredComponents = emptyList(),
                 validadoCount = 0,
                 noRevisadoCount = 0,
@@ -191,11 +200,13 @@ class MainViewModel(
         val currentMonth = _uiState.value.selectedMonth ?: return
         hasRestoredSavedSelection = true
         val components = componentsFor(currentYear, currentMonth, prototypeCode)
+        val clienteLabel = resolveClienteLabel(components)
         _uiState.update {
             it.copy(
                 selectedYear = currentYear,
                 selectedMonth = currentMonth,
                 selectedPrototype = prototypeCode,
+                selectedCliente = clienteLabel,
                 filteredComponents = components,
                 validadoCount = components.count { c -> c.status == ValidationStatus.VALIDADO },
                 noRevisadoCount = components.count { c -> c.status == ValidationStatus.NO_REVISADO },
@@ -209,11 +220,28 @@ class MainViewModel(
         )
     }
 
-    private fun persistSelection(year: Int?, monthCode: String?, prototypeCode: String?) {
+    private fun persistSelection(
+        year: Int?,
+        monthCode: String?,
+        prototypeCode: String?,
+    ) {
         viewModelScope.launch {
             runCatching {
                 filterPreferences.saveSelection(year, monthCode, prototypeCode)
             }
+        }
+    }
+
+    private fun resolveClienteLabel(components: List<SubassemblyItem>): String? {
+        if (components.isEmpty()) return null
+        val namedClients = components
+            .map { it.cliente }
+            .filter { it.isNotBlank() && it != "SIN CLIENTE" }
+            .distinct()
+        return if (namedClients.isNotEmpty()) {
+            namedClients.joinToString(", ")
+        } else {
+            "SIN CLIENTE"
         }
     }
 
@@ -237,7 +265,11 @@ class MainViewModel(
             .toList()
     }
 
-    private fun componentsFor(year: Int, month: MonthInfo, prototypeCode: String): List<SubassemblyItem> {
+    private fun componentsFor(
+        year: Int,
+        month: MonthInfo,
+        prototypeCode: String,
+    ): List<SubassemblyItem> {
         return allItems.filter {
             it.year == year &&
                 it.month.code == month.code &&

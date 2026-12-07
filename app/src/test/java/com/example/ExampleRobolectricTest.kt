@@ -25,11 +25,17 @@ class ExampleRobolectricTest {
     fun `datastore persists and loads last dropdown selection`() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val prefs = DataStoreFilterPreferences(context)
-        prefs.saveSelection(year = 2026, monthCode = "DC", prototypeCode = "PR26-003DC")
+        prefs.saveSelection(
+            year = 2026,
+            monthCode = "DC",
+            prototypeCode = "PR26-003DC",
+            cliente = "WHIRLPOOL",
+        )
 
         val loaded = prefs.loadSelection()
         assertEquals(2026, loaded.year)
         assertEquals("DC", loaded.monthCode)
         assertEquals("PR26-003DC", loaded.prototypeCode)
+        assertEquals("WHIRLPOOL", loaded.cliente)
     }
 }

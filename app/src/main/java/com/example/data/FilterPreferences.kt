@@ -14,12 +14,18 @@ data class SavedFilterSelection(
     val year: Int? = null,
     val monthCode: String? = null,
     val prototypeCode: String? = null,
+    val cliente: String? = null,
     val musicEnabled: Boolean = true,
 )
 
 interface FilterPreferences {
     suspend fun loadSelection(): SavedFilterSelection
-    suspend fun saveSelection(year: Int?, monthCode: String?, prototypeCode: String?)
+    suspend fun saveSelection(
+        year: Int?,
+        monthCode: String?,
+        prototypeCode: String?,
+        cliente: String? = null,
+    )
     suspend fun saveMusicEnabled(enabled: Boolean)
 }
 
@@ -30,8 +36,18 @@ class InMemoryFilterPreferences(
 
     override suspend fun loadSelection(): SavedFilterSelection = current
 
-    override suspend fun saveSelection(year: Int?, monthCode: String?, prototypeCode: String?) {
-        current = current.copy(year = year, monthCode = monthCode, prototypeCode = prototypeCode)
+    override suspend fun saveSelection(
+        year: Int?,
+        monthCode: String?,
+        prototypeCode: String?,
+        cliente: String?,
+    ) {
+        current = current.copy(
+            year = year,
+            monthCode = monthCode,
+            prototypeCode = prototypeCode,
+            cliente = cliente,
+        )
     }
 
     override suspend fun saveMusicEnabled(enabled: Boolean) {
@@ -55,11 +71,17 @@ class DataStoreFilterPreferences(
             year = prefs[KEY_YEAR],
             monthCode = prefs[KEY_MONTH_CODE],
             prototypeCode = prefs[KEY_PROTOTYPE_CODE],
+            cliente = prefs[KEY_CLIENTE],
             musicEnabled = prefs[KEY_MUSIC_ENABLED] ?: true,
         )
     }
 
-    override suspend fun saveSelection(year: Int?, monthCode: String?, prototypeCode: String?) {
+    override suspend fun saveSelection(
+        year: Int?,
+        monthCode: String?,
+        prototypeCode: String?,
+        cliente: String?,
+    ) {
         appContext.filterDataStore.edit { prefs ->
             if (year != null) {
                 prefs[KEY_YEAR] = year
@@ -78,6 +100,12 @@ class DataStoreFilterPreferences(
             } else {
                 prefs.remove(KEY_PROTOTYPE_CODE)
             }
+
+            if (!cliente.isNullOrBlank()) {
+                prefs[KEY_CLIENTE] = cliente
+            } else {
+                prefs.remove(KEY_CLIENTE)
+            }
         }
     }
 
@@ -91,6 +119,7 @@ class DataStoreFilterPreferences(
         val KEY_YEAR = intPreferencesKey("selected_year")
         val KEY_MONTH_CODE = stringPreferencesKey("selected_month_code")
         val KEY_PROTOTYPE_CODE = stringPreferencesKey("selected_prototype_code")
+        val KEY_CLIENTE = stringPreferencesKey("selected_cliente")
         val KEY_MUSIC_ENABLED = booleanPreferencesKey("music_enabled")
     }
 }
