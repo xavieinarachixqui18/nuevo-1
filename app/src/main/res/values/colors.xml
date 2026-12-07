@@ -63,4 +63,9 @@
     <!-- Snowfall Overlay Tokens -->
     <color name="snow_header_white">#FFFFFF</color>
     <color name="snow_footer_ice">#60A5FA</color>
+
+    <!-- Cliente Highlight Tokens -->
+    <color name="cliente_pastel_bg">#FADCE8</color>
+    <color name="cliente_highlight_text">#9D174D</color>
+    <color name="cliente_highlight_border">#BE185D</color>
 </resources>

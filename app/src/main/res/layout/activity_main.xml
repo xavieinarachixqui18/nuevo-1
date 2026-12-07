@@ -286,16 +286,17 @@
                 android:layout_weight="1"
                 android:enabled="false"
                 android:hint="@string/label_cliente"
-                app:boxBackgroundColor="@android:color/white"
+                android:textColorHint="@color/cliente_highlight_text"
+                app:boxBackgroundColor="@color/cliente_pastel_bg"
                 app:boxCornerRadiusBottomEnd="4dp"
                 app:boxCornerRadiusBottomStart="4dp"
                 app:boxCornerRadiusTopEnd="4dp"
                 app:boxCornerRadiusTopStart="4dp"
-                app:boxStrokeColor="@color/dropdown_box_stroke"
-                app:boxStrokeWidth="1.5dp"
+                app:boxStrokeColor="@color/cliente_highlight_border"
+                app:boxStrokeWidth="2dp"
                 app:boxStrokeWidthFocused="2dp"
                 app:endIconMode="none"
-                app:hintTextColor="@color/dark_red_deep">
+                app:hintTextColor="@color/cliente_highlight_text">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/tvClienteValue"
@@ -310,6 +311,7 @@
                     android:freezesText="false"
                     android:gravity="center"
                     android:inputType="none"
+                    android:letterSpacing="0.08"
                     android:longClickable="false"
                     android:maxLines="1"
                     android:minHeight="40dp"
@@ -321,8 +323,8 @@
                     android:singleLine="true"
                     android:textAlignment="center"
                     android:textAllCaps="true"
-                    android:textColor="@color/md_theme_onSurface"
-                    android:textSize="17sp"
+                    android:textColor="@color/cliente_highlight_text"
+                    android:textSize="18sp"
                     android:textStyle="bold" />
             </com.google.android.material.textfield.TextInputLayout>
         </LinearLayout>

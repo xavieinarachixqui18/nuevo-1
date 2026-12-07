@@ -219,14 +219,22 @@ body {
 
 .dropdown-trigger:disabled,
 .cliente-display-box.is-disabled {
-  opacity: 0.48;
+  opacity: 0.55;
   cursor: not-allowed;
-  border-color: #C7B3B3;
+  border-color: #E2A7C2;
 }
 
 .cliente-display-box {
   cursor: default;
   padding: 4px 8px;
+  background: #FADCE8;
+  border: 2px solid #BE185D;
+}
+
+#dropdownFieldCliente .dropdown-floating-label {
+  background: linear-gradient(to bottom, var(--surface) 50%, #FADCE8 50%);
+  color: #9D174D;
+  font-weight: 800;
 }
 
 /* 30% larger (13 -> 17px), centered, bold */
@@ -246,6 +254,22 @@ body {
 #valDropdownMonth,
 #valDropdownCliente {
   text-transform: uppercase;
+}
+
+#valDropdownCliente {
+  color: #9D174D;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+#valDropdownCliente.is-placeholder {
+  font-size: 13px;
+  font-weight: 700;
+  color: #9D174D;
+  opacity: 0.7;
+  letter-spacing: 0.02em;
 }
 
 .dropdown-value.is-placeholder {
