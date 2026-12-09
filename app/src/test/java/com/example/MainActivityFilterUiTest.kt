@@ -37,9 +37,9 @@ class MainActivityFilterUiTest {
         Dispatchers.setMain(testDispatcher)
         val fakeService = object : PrototypeApiService {
             override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
-                SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "MABE"),
+                SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "MABE", fecha = "09/12/2026"),
                 SubassemblyDto("VALVULA", "PR26-003DC", "DETENIDO", "https://example.com/2.jpg", "MABE"),
-                SubassemblyDto("COMPRESOR", "PR26-003DC", "VALIDADO", "https://example.com/5.jpg", "WHIRLPOOL"),
+                SubassemblyDto("COMPRESOR", "PR26-003DC", "VALIDADO", "https://example.com/5.jpg", "WHIRLPOOL", fecha = "2026-12-08"),
                 SubassemblyDto("SENSOR", "PR26-001NV", "NO REVISADO", "https://example.com/3.jpg", "LG"),
                 SubassemblyDto("BOMBA", "PR25-002EN", "VALIDADO", "https://example.com/4.jpg", "MABE"),
             )
@@ -130,6 +130,21 @@ class MainActivityFilterUiTest {
         assertTrue(tilCliente.isEnabled)
         assertEquals("MABE, WHIRLPOOL", tvClienteValue.text.toString())
         assertEquals(3, recyclerView.adapter?.itemCount)
+
+        recyclerView.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(1920, android.view.View.MeasureSpec.AT_MOST),
+        )
+        recyclerView.layout(0, 0, 1080, 1920)
+        val firstRowDate = recyclerView.findViewHolderForAdapterPosition(0)
+            ?.itemView
+            ?.findViewById<android.widget.TextView>(R.id.tvEntryDate)
+        val secondRowDate = recyclerView.findViewHolderForAdapterPosition(1)
+            ?.itemView
+            ?.findViewById<android.widget.TextView>(R.id.tvEntryDate)
+        assertEquals(android.view.View.VISIBLE, firstRowDate?.visibility)
+        assertEquals("09/12/2026", firstRowDate?.text?.toString())
+        assertEquals(android.view.View.GONE, secondRowDate?.visibility)
 
         // 4. Cambiar Mes a Noviembre -> reinicia Prototipo y Cliente
         val novPos = (0 until dropdownMonth.adapter.count)

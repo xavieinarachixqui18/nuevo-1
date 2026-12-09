@@ -67,10 +67,71 @@ function parseStatus(rawStatus) {
   if (normalized === "DETENIDO" || normalized === "DETENIDO DIMENSIONES") {
     return { status: "DETENIDO", label: "DETENIDO DIMENSIONES" };
   }
-  if (normalized === "ACTUALIZACION INGENIERIA" || normalized === "ACTUALIZACION DE INGENIERIA") {
-    return { status: "ACTUALIZACION_INGENIERIA", label: "ACTUALIZACIÓN INGENIERÍA" };
-  }
   return { status: "OTRO", label: rawUpper };
+}
+
+const ENGLISH_MONTH_NUMBERS = {
+  JAN: 1, FEB: 2, MAR: 3, APR: 4,
+  MAY: 5, JUN: 6, JUL: 7, AUG: 8,
+  SEP: 9, OCT: 10, NOV: 11, DEC: 12,
+};
+
+function parseEntryDate(rawDate) {
+  const trimmed = String(rawDate || "").trim();
+  if (!trimmed) return "";
+
+  const pad2 = (n) => String(n).padStart(2, "0");
+
+  const ymd = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:[T\s].*)?$/.exec(trimmed);
+  if (ymd) {
+    const year = Number.parseInt(ymd[1], 10);
+    const month = Number.parseInt(ymd[2], 10);
+    const day = Number.parseInt(ymd[3], 10);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${pad2(day)}/${pad2(month)}/${year}`;
+    }
+  }
+
+  const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?:\s.*)?$/.exec(trimmed);
+  if (dmy) {
+    const day = Number.parseInt(dmy[1], 10);
+    const month = Number.parseInt(dmy[2], 10);
+    const rawYear = Number.parseInt(dmy[3], 10);
+    const year = rawYear < 100 ? 2000 + rawYear : rawYear;
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${pad2(day)}/${pad2(month)}/${year}`;
+    }
+  }
+
+  const jsDate = /^[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})\b.*$/.exec(trimmed);
+  if (jsDate) {
+    const month = ENGLISH_MONTH_NUMBERS[jsDate[1].toUpperCase()];
+    const day = Number.parseInt(jsDate[2], 10);
+    const year = Number.parseInt(jsDate[3], 10);
+    if (month && day >= 1 && day <= 31) {
+      return `${pad2(day)}/${pad2(month)}/${year}`;
+    }
+  }
+
+  return trimmed;
+}
+
+function resolveDtoEntryDate(dto) {
+  const candidates = [
+    dto.fecha,
+    dto.Fecha,
+    dto.FECHA,
+    dto.fecha_ingreso,
+    dto.fechaIngreso,
+    dto.FECHA_INGRESO,
+    dto.fecha_registro,
+    dto.fechaRegistro,
+    dto.date,
+    dto.timestamp,
+    dto.Timestamp,
+  ];
+  const raw = candidates.find((val) => val != null && String(val).trim() !== "");
+  return parseEntryDate(raw);
 }
 
 function buildImageCandidates(rawUrl) {
@@ -146,13 +207,12 @@ function loadCachedData() {
           ? reparsed.label
           : finalStatus === "DETENIDO"
           ? "DETENIDO DIMENSIONES"
-          : finalStatus === "ACTUALIZACION_INGENIERIA"
-          ? "ACTUALIZACIÓN INGENIERÍA"
           : item.statusLabel;
       return {
         ...item,
         status: finalStatus,
         statusLabel: finalLabel,
+        entryDate: parseEntryDate(item.entryDate),
         imageCandidates: buildImageCandidates(item.rawImageUrl),
       };
     });
@@ -176,6 +236,7 @@ function saveCachedData(items, lastUpdatedTime) {
       status: item.status,
       statusLabel: item.statusLabel,
       cliente: item.cliente,
+      entryDate: item.entryDate || "",
       rawImageUrl: item.rawImageUrl,
     }));
     localStorage.setItem(
@@ -238,7 +299,6 @@ const dom = {
   countValidado: document.getElementById("countValidado"),
   countNoRevisado: document.getElementById("countNoRevisado"),
   countDetenido: document.getElementById("countDetenido"),
-  countActualizacion: document.getElementById("countActualizacion"),
 
   componentsList: document.getElementById("componentsList"),
   emptyStateCard: document.getElementById("emptyStateCard"),
@@ -387,13 +447,6 @@ function statusMeta(status) {
         "M15.73 3H8.27L3 8.27v7.46L8.27 21h7.46L21 15.73V8.27L15.73 3zM16 14.59L14.59 16 12 13.41 9.41 16 8 14.59 10.59 12 8 9.41 9.41 8 12 10.59 14.59 8 16 9.41 13.41 12 16 14.59z",
     };
   }
-  if (status === "ACTUALIZACION_INGENIERIA") {
-    return {
-      cls: "status-actualizacion",
-      iconPath:
-        "M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z",
-    };
-  }
   return {
     cls: "status-other",
     iconPath:
@@ -515,13 +568,11 @@ function render() {
     const vCount = components.filter((c) => c.status === "VALIDADO").length;
     const nrCount = components.filter((c) => c.status === "NO_REVISADO").length;
     const dCount = components.filter((c) => c.status === "DETENIDO").length;
-    const aiCount = components.filter((c) => c.status === "ACTUALIZACION_INGENIERIA").length;
     const label = components.length === 1 ? "1 componente" : `${components.length} componentes`;
     dom.summaryTitle.textContent = `${state.selectedPrototype} • ${label}`;
     dom.countValidado.textContent = `${vCount} V`;
     dom.countNoRevisado.textContent = `${nrCount} NR`;
     dom.countDetenido.textContent = `${dCount} D`;
-    dom.countActualizacion.textContent = `${aiCount} AI`;
   }
 
   const showErrorFull = Boolean(state.errorMessage && state.allItems.length === 0 && !state.isLoading);
@@ -574,22 +625,26 @@ function renderComponentsList(components) {
     name.className = "component-name";
     name.textContent = item.componentName;
 
+    const statusRow = document.createElement("div");
+    statusRow.className = "status-row";
+
     const badge = document.createElement("div");
     badge.className = "status-badge";
     badge.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${meta.iconPath}"/></svg>`;
     const badgeText = document.createElement("span");
     badgeText.textContent = item.statusLabel;
     badge.appendChild(badgeText);
+    statusRow.appendChild(badge);
 
-    if (item.status === "ACTUALIZACION_INGENIERIA") {
-      strip.style.backgroundColor = "#EAB308";
-      badge.style.backgroundColor = "#FDE047";
-      badge.style.color = "#713F12";
-      badge.style.borderColor = "#CA8A04";
+    if (item.entryDate) {
+      const dateEl = document.createElement("span");
+      dateEl.className = "entry-date";
+      dateEl.textContent = item.entryDate;
+      statusRow.appendChild(dateEl);
     }
 
     info.appendChild(name);
-    info.appendChild(badge);
+    info.appendChild(statusRow);
 
     const chevron = document.createElement("svg");
     chevron.className = "chevron-icon";
@@ -621,7 +676,9 @@ function openImageModal(item) {
     return;
   }
   dom.modalComponentName.textContent = item.componentName;
-  dom.modalComponentMeta.textContent = `${item.prototypeCode} • ${item.statusLabel}`;
+  dom.modalComponentMeta.textContent = [item.prototypeCode, item.statusLabel, item.entryDate]
+    .filter(Boolean)
+    .join(" • ");
   attachImageWithFallbacks(dom.modalFullImage, item.imageCandidates, item.componentName);
   dom.imageModal.classList.remove("hidden");
 }
@@ -703,6 +760,7 @@ async function fetchData() {
         status: statusInfo.status,
         statusLabel: statusInfo.label,
         cliente: rawCliente || "SIN CLIENTE",
+        entryDate: resolveDtoEntryDate(dto),
         rawImageUrl: String(dto.imagen || "").trim(),
         imageCandidates: buildImageCandidates(dto.imagen),
       });

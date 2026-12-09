@@ -19,11 +19,50 @@ data class SubassemblyDto(
     val clienteCapitalized: String? = null,
     @Json(name = "CLIENTE")
     val clienteUppercase: String? = null,
+    @Json(name = "fecha")
+    val fecha: String? = null,
+    @Json(name = "Fecha")
+    val fechaCapitalized: String? = null,
+    @Json(name = "FECHA")
+    val fechaUppercase: String? = null,
+    @Json(name = "fecha_ingreso")
+    val fechaIngreso: String? = null,
+    @Json(name = "fechaIngreso")
+    val fechaIngresoCamel: String? = null,
+    @Json(name = "FECHA_INGRESO")
+    val fechaIngresoUpper: String? = null,
+    @Json(name = "fecha_registro")
+    val fechaRegistro: String? = null,
+    @Json(name = "fechaRegistro")
+    val fechaRegistroCamel: String? = null,
+    @Json(name = "date")
+    val date: String? = null,
+    @Json(name = "timestamp")
+    val timestamp: String? = null,
+    @Json(name = "Timestamp")
+    val timestampCapitalized: String? = null,
 ) {
     fun resolvedCliente(): String =
         (cliente?.takeIf { it.isNotBlank() }
             ?: clienteCapitalized?.takeIf { it.isNotBlank() }
             ?: clienteUppercase?.takeIf { it.isNotBlank() })
+            ?.trim()
+            .orEmpty()
+
+    fun resolvedFecha(): String =
+        listOf(
+            fecha,
+            fechaCapitalized,
+            fechaUppercase,
+            fechaIngreso,
+            fechaIngresoCamel,
+            fechaIngresoUpper,
+            fechaRegistro,
+            fechaRegistroCamel,
+            date,
+            timestamp,
+            timestampCapitalized,
+        ).firstOrNull { !it.isNullOrBlank() }
             ?.trim()
             .orEmpty()
 }

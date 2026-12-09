@@ -123,7 +123,7 @@
         android:id="@+id/layoutUpdateBanner"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:background="@color/status_actualizacion_bg"
+        android:background="@color/update_banner_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="14dp"
@@ -142,7 +142,7 @@
             android:layout_marginEnd="8dp"
             android:contentDescription="@string/cd_check_update"
             android:src="@drawable/ic_system_update"
-            app:tint="@color/status_actualizacion_text" />
+            app:tint="@color/update_banner_text" />
 
         <TextView
             android:id="@+id/tvUpdateBannerText"
@@ -151,7 +151,7 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="@color/status_actualizacion_text"
+            android:textColor="@color/update_banner_text"
             android:textSize="12.5sp"
             android:textStyle="bold"
             tools:text="Nueva versión 1.0.1 disponible" />
@@ -463,31 +463,16 @@
             android:id="@+id/tvCountDetenido"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
+            android:layout_marginStart="6dp"
             android:background="@drawable/bg_status_pill"
-            android:paddingStart="7dp"
+            android:paddingStart="8dp"
             android:paddingTop="2dp"
-            android:paddingEnd="7dp"
+            android:paddingEnd="8dp"
             android:paddingBottom="2dp"
             android:textColor="@color/status_detenido_text"
             android:textSize="11sp"
             android:textStyle="bold"
             tools:text="1 D" />
-
-        <TextView
-            android:id="@+id/tvCountActualizacion"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
-            android:background="@drawable/bg_status_pill"
-            android:paddingStart="7dp"
-            android:paddingTop="2dp"
-            android:paddingEnd="7dp"
-            android:paddingBottom="2dp"
-            android:textColor="@color/status_actualizacion_text"
-            android:textSize="11sp"
-            android:textStyle="bold"
-            tools:text="1 AI" />
     </LinearLayout>
 
     <!-- Vertical List & States -->

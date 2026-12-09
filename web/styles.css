@@ -24,11 +24,6 @@
   --detenido-bg: #FEE2E2;
   --detenido-border: #FCA5A5;
 
-  --actualizacion-main: #EAB308;
-  --actualizacion-bg: #FDE047;
-  --actualizacion-text: #713F12;
-  --actualizacion-border: #CA8A04;
-
   --other-main: #64748B;
   --other-bg: #F1F5F9;
   --other-border: #CBD5E1;
@@ -402,12 +397,6 @@ body {
   border-color: var(--detenido-border);
 }
 
-.pill-actualizacion {
-  color: var(--actualizacion-text);
-  background: var(--actualizacion-bg);
-  border-color: var(--actualizacion-border);
-}
-
 /* Components List */
 .main-content {
   flex: 1;
@@ -481,17 +470,32 @@ body {
   overflow: hidden;
 }
 
+.status-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
 .status-badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 10px;
+  padding: 3px 9px;
   border-radius: 999px;
   border: 1px solid transparent;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
+}
+
+.entry-date {
+  font-size: 11px;
+  font-weight: 400;
+  color: #000000;
+  white-space: nowrap;
 }
 
 .status-badge svg {
@@ -519,13 +523,6 @@ body {
   color: var(--detenido-main);
   background: var(--detenido-bg);
   border-color: var(--detenido-border);
-}
-
-.status-actualizacion .status-strip { background: var(--actualizacion-main); }
-.status-actualizacion .status-badge {
-  color: var(--actualizacion-text);
-  background: var(--actualizacion-bg);
-  border-color: var(--actualizacion-border);
 }
 
 .status-other .status-strip { background: var(--other-main); }

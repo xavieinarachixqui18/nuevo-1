@@ -20,7 +20,6 @@ enum class ValidationStatus {
     VALIDADO,
     NO_REVISADO,
     DETENIDO,
-    ACTUALIZACION_INGENIERIA,
     OTRO,
 }
 
@@ -34,6 +33,7 @@ data class SubassemblyItem(
     val statusLabel: String,
     val imageUrl: String,
     val cliente: String = "SIN CLIENTE",
+    val entryDate: String = "",
 )
 
 object PrototypeParser {
@@ -56,6 +56,15 @@ object PrototypeParser {
     private val prototypeRegex = Regex("""^PR(\d{2})-\d+([A-Z]+)$""")
     private val diacriticsRegex = Regex("""\p{InCombiningDiacriticalMarks}+""")
     private val separatorRegex = Regex("""[_\s]+""")
+    private val dmyRegex = Regex("""^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?:\s.*)?$""")
+    private val ymdRegex = Regex("""^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:[T\s].*)?$""")
+    private val jsDateRegex = Regex("""^[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})\b.*$""")
+
+    private val englishMonthNumbers = mapOf(
+        "JAN" to 1, "FEB" to 2, "MAR" to 3, "APR" to 4,
+        "MAY" to 5, "JUN" to 6, "JUL" to 7, "AUG" to 8,
+        "SEP" to 9, "OCT" to 10, "NOV" to 11, "DEC" to 12,
+    )
 
     fun parsePrototypeCode(rawCode: String): ParsedPrototype? {
         val normalized = rawCode.trim().uppercase()
@@ -85,10 +94,43 @@ object PrototypeParser {
             "VALIDADO" -> ValidationStatus.VALIDADO to "VALIDADO"
             "NO REVISADO" -> ValidationStatus.NO_REVISADO to "NO REVISADO"
             "DETENIDO", "DETENIDO DIMENSIONES" -> ValidationStatus.DETENIDO to "DETENIDO DIMENSIONES"
-            "ACTUALIZACION INGENIERIA", "ACTUALIZACION DE INGENIERIA" ->
-                ValidationStatus.ACTUALIZACION_INGENIERIA to "ACTUALIZACIÓN INGENIERÍA"
             else -> ValidationStatus.OTRO to rawUpper
         }
+    }
+
+    fun parseEntryDate(rawDate: String?): String {
+        val trimmed = rawDate?.trim().orEmpty()
+        if (trimmed.isEmpty()) return ""
+
+        ymdRegex.matchEntire(trimmed)?.let { match ->
+            val year = match.groupValues[1].toIntOrNull() ?: return trimmed
+            val month = match.groupValues[2].toIntOrNull() ?: return trimmed
+            val day = match.groupValues[3].toIntOrNull() ?: return trimmed
+            if (month in 1..12 && day in 1..31) {
+                return "%02d/%02d/%04d".format(day, month, year)
+            }
+        }
+
+        dmyRegex.matchEntire(trimmed)?.let { match ->
+            val day = match.groupValues[1].toIntOrNull() ?: return trimmed
+            val month = match.groupValues[2].toIntOrNull() ?: return trimmed
+            val rawYear = match.groupValues[3].toIntOrNull() ?: return trimmed
+            val year = if (rawYear < 100) 2000 + rawYear else rawYear
+            if (month in 1..12 && day in 1..31) {
+                return "%02d/%02d/%04d".format(day, month, year)
+            }
+        }
+
+        jsDateRegex.matchEntire(trimmed)?.let { match ->
+            val month = englishMonthNumbers[match.groupValues[1].uppercase()] ?: return trimmed
+            val day = match.groupValues[2].toIntOrNull() ?: return trimmed
+            val year = match.groupValues[3].toIntOrNull() ?: return trimmed
+            if (day in 1..31) {
+                return "%02d/%02d/%04d".format(day, month, year)
+            }
+        }
+
+        return trimmed
     }
 
     fun monthForCode(code: String): MonthInfo? = monthMap[code.trim().uppercase()]

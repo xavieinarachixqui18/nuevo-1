@@ -62,26 +62,28 @@
             app:layout_constraintTop_toTopOf="@id/ivComponentImage"
             tools:text="MANIFOLD" />
 
-        <!-- Validation Status (centered prominently under component name like reference) -->
+        <!-- Validation Status + Entry Date next to it -->
         <LinearLayout
             android:id="@+id/layoutStatusBadge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="14dp"
             android:layout_marginTop="8dp"
-            android:layout_marginEnd="8dp"
+            android:layout_marginEnd="6dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="10dp"
+            android:paddingStart="9dp"
             android:paddingTop="3dp"
-            android:paddingEnd="10dp"
+            android:paddingEnd="9dp"
             android:paddingBottom="3dp"
             app:layout_constrainedWidth="true"
             app:layout_constraintBottom_toBottomOf="@id/ivComponentImage"
-            app:layout_constraintEnd_toStartOf="@id/ivChevron"
+            app:layout_constraintEnd_toStartOf="@id/tvEntryDate"
             app:layout_constraintHorizontal_bias="0.5"
+            app:layout_constraintHorizontal_chainStyle="packed"
             app:layout_constraintStart_toEndOf="@id/ivComponentImage"
-            app:layout_constraintTop_toBottomOf="@id/tvComponentName">
+            app:layout_constraintTop_toBottomOf="@id/tvComponentName"
+            app:layout_goneMarginEnd="8dp">
 
             <ImageView
                 android:id="@+id/ivStatusIcon"
@@ -101,10 +103,27 @@
                 android:maxLines="2"
                 android:textAllCaps="true"
                 android:textColor="@color/status_validado_text"
-                android:textSize="12.5sp"
+                android:textSize="12sp"
                 android:textStyle="bold"
                 tools:text="VALIDADO" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvEntryDate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="8dp"
+            android:maxLines="1"
+            android:textColor="@android:color/black"
+            android:textSize="11sp"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="@id/layoutStatusBadge"
+            app:layout_constraintEnd_toStartOf="@id/ivChevron"
+            app:layout_constraintStart_toEndOf="@id/layoutStatusBadge"
+            app:layout_constraintTop_toTopOf="@id/layoutStatusBadge"
+            tools:text="09/12/2026"
+            tools:visibility="visible" />
 
         <!-- Right Chevron matching Reference Design -->
         <ImageView

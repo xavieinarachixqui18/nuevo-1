@@ -43,6 +43,7 @@ internal data class CachedSubassemblyRecord(
     val statusLabel: String,
     val imageUrl: String,
     val cliente: String = "SIN CLIENTE",
+    val entryDate: String = "",
 )
 
 @JsonClass(generateAdapter = true)
@@ -170,7 +171,6 @@ class DataStoreFilterPreferences(
             val finalLabel = when {
                 reparsedStatus != ValidationStatus.OTRO -> reparsedLabel
                 finalStatus == ValidationStatus.DETENIDO -> "DETENIDO DIMENSIONES"
-                finalStatus == ValidationStatus.ACTUALIZACION_INGENIERIA -> "ACTUALIZACIÓN INGENIERÍA"
                 else -> record.statusLabel
             }
             SubassemblyItem(
@@ -187,6 +187,7 @@ class DataStoreFilterPreferences(
                 statusLabel = finalLabel,
                 imageUrl = record.imageUrl,
                 cliente = record.cliente,
+                entryDate = PrototypeParser.parseEntryDate(record.entryDate),
             )
         }
         return CachedSubassembliesSnapshot(
@@ -211,6 +212,7 @@ class DataStoreFilterPreferences(
                     statusLabel = item.statusLabel,
                     imageUrl = item.imageUrl,
                     cliente = item.cliente,
+                    entryDate = item.entryDate,
                 )
             },
         )

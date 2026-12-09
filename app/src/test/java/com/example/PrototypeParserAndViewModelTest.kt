@@ -69,7 +69,7 @@ class PrototypeParserAndViewModelTest {
     }
 
     @Test
-    fun `parse status maps VALIDADO, NO REVISADO, DETENIDO DIMENSIONES, and ACTUALIZACIÓN INGENIERÍA`() {
+    fun `parse status maps VALIDADO, NO REVISADO, and DETENIDO DIMENSIONES`() {
         assertEquals(ValidationStatus.VALIDADO to "VALIDADO", PrototypeParser.parseStatus("VALIDADO"))
         assertEquals(ValidationStatus.NO_REVISADO to "NO REVISADO", PrototypeParser.parseStatus("NO REVISADO"))
         assertEquals(ValidationStatus.DETENIDO to "DETENIDO DIMENSIONES", PrototypeParser.parseStatus("DETENIDO"))
@@ -78,22 +78,27 @@ class PrototypeParserAndViewModelTest {
             PrototypeParser.parseStatus("DETENIDO DIMENSIONES"),
         )
         assertEquals(
-            ValidationStatus.ACTUALIZACION_INGENIERIA to "ACTUALIZACIÓN INGENIERÍA",
+            ValidationStatus.OTRO to "ACTUALIZACIÓN INGENIERÍA",
             PrototypeParser.parseStatus("ACTUALIZACIÓN INGENIERÍA"),
-        )
-        assertEquals(
-            ValidationStatus.ACTUALIZACION_INGENIERIA to "ACTUALIZACIÓN INGENIERÍA",
-            PrototypeParser.parseStatus("actualizacion ingenieria"),
         )
     }
 
     @Test
-    fun `cascading filters update months, prototypes, automatic cliente display, and components`() = runTest {
+    fun `parseEntryDate normalizes ISO, dmy, and JS date strings to dd_MM_yyyy`() {
+        assertEquals("09/12/2026", PrototypeParser.parseEntryDate("09/12/2026"))
+        assertEquals("09/12/2026", PrototypeParser.parseEntryDate("9/12/2026"))
+        assertEquals("09/12/2026", PrototypeParser.parseEntryDate("2026-12-09"))
+        assertEquals("09/12/2026", PrototypeParser.parseEntryDate("2026-12-09T06:00:00.000Z"))
+        assertEquals("09/12/2026", PrototypeParser.parseEntryDate("Wed Dec 09 2026 00:00:00 GMT-0600"))
+        assertEquals("", PrototypeParser.parseEntryDate("   "))
+    }
+
+    @Test
+    fun `cascading filters update months, prototypes, automatic cliente display, entryDate, and components`() = runTest {
         val fakeService = object : PrototypeApiService {
             override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
-                SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "JCI"),
-                SubassemblyDto("VALVULA", "PR26-003DC", "DETENIDO DIMENSIONES", "https://example.com/2.jpg", "JCI"),
-                SubassemblyDto("ARNES", "PR26-003DC", "ACTUALIZACIÓN INGENIERÍA", "https://example.com/5.jpg", "JCI"),
+                SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "JCI", fecha = "2026-12-09T06:00:00.000Z"),
+                SubassemblyDto("VALVULA", "PR26-003DC", "DETENIDO DIMENSIONES", "https://example.com/2.jpg", "JCI", fechaIngreso = "08/12/2026"),
                 SubassemblyDto("SENSOR", "PR26-001NV", "NO REVISADO", "https://example.com/3.jpg", "LG"),
                 SubassemblyDto("BOMBA", "PR25-002EN", "VALIDADO", "https://example.com/4.jpg", "MABE"),
             )
@@ -117,15 +122,16 @@ class PrototypeParserAndViewModelTest {
         assertEquals(listOf("PR26-003DC"), state.availablePrototypes)
         assertNull(state.selectedCliente)
 
-        // Al seleccionar PR26-003DC muestra inmediatamente componentes y nombre del cliente (JCI)
+        // Al seleccionar PR26-003DC muestra inmediatamente componentes, fecha de ingreso y cliente (JCI)
         viewModel.selectPrototype("PR26-003DC")
         state = viewModel.uiState.value
         assertEquals("JCI", state.selectedCliente)
-        assertEquals(3, state.filteredComponents.size)
+        assertEquals(2, state.filteredComponents.size)
+        assertEquals("09/12/2026", state.filteredComponents[0].entryDate)
+        assertEquals("08/12/2026", state.filteredComponents[1].entryDate)
         assertEquals(1, state.validadoCount)
         assertEquals(0, state.noRevisadoCount)
         assertEquals(1, state.detenidoCount)
-        assertEquals(1, state.actualizacionIngenieriaCount)
     }
 
     @Test
