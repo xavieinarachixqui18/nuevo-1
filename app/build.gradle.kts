@@ -13,11 +13,24 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
+    val envVersionName = System.getenv("APP_VERSION_NAME")
+      ?.trim()
+      ?.removePrefix("v")
+      ?.removePrefix("V")
+      ?.takeIf { it.isNotEmpty() }
+    val envVersionCode = System.getenv("APP_VERSION_CODE")?.trim()?.toIntOrNull()
+    val envGithubRepo = System.getenv("GITHUB_REPOSITORY")
+      ?.trim()
+      ?.takeIf { it.isNotEmpty() }
+      ?: "xavieinarachixqui18/nuevo-1"
+
     applicationId = "com.aistudio.subensambles.qkvmpz"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = envVersionCode ?: 1
+    versionName = envVersionName ?: "1.0.0"
+
+    buildConfigField("String", "GITHUB_REPOSITORY", "\"$envGithubRepo\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

@@ -1,15 +1,19 @@
 package com.example
 
 import android.app.Dialog
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.Window
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.annotation.VisibleForTesting
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -21,7 +25,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.bumptech.glide.Glide
 import com.example.audio.ChristmasMusicPlayer
+import com.example.config.ApiConfig
 import com.example.data.DataStoreFilterPreferences
+import com.example.data.remote.AppUpdateInfo
+import com.example.data.remote.GitHubAppUpdateChecker
 import com.example.databinding.ActivityMainBinding
 import com.example.databinding.DialogImagePreviewBinding
 import com.example.domain.MonthInfo
@@ -30,6 +37,8 @@ import com.example.ui.MainUiState
 import com.example.ui.MainViewModel
 import com.example.ui.NoFilterArrayAdapter
 import com.example.ui.SubassemblyAdapter
+import com.example.ui.UpdateFeedback
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.launch
 
@@ -39,10 +48,12 @@ class MainActivity : AppCompatActivity() {
     private val viewModel: MainViewModel by viewModels {
         viewModelFactoryOverride ?: MainViewModel.Factory(
             filterPreferences = DataStoreFilterPreferences(applicationContext),
+            updateChecker = GitHubAppUpdateChecker(),
         )
     }
     private lateinit var adapter: SubassemblyAdapter
     private lateinit var musicPlayer: ChristmasMusicPlayer
+    private var updateDialog: AlertDialog? = null
 
     private var renderedYears: List<Int> = emptyList()
     private var renderedMonths: List<MonthInfo> = emptyList()
@@ -66,6 +77,7 @@ class MainActivity : AppCompatActivity() {
         setupRecyclerView()
         setupDropdownListeners()
         setupRefreshActions()
+        setupUpdateActions()
         setupMusicToggle()
         styleSummaryPills()
         observeUiState()
@@ -86,6 +98,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        updateDialog?.dismiss()
+        updateDialog = null
         musicPlayer.release()
         super.onDestroy()
     }
@@ -174,6 +188,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setupUpdateActions() {
+        binding.btnCheckUpdate.setOnClickListener {
+            viewModel.checkForUpdates(userInitiated = true)
+        }
+        binding.btnDownloadUpdate.setOnClickListener {
+            val downloadUrl = viewModel.uiState.value.availableUpdate?.downloadUrl
+                ?: ApiConfig.latestReleaseDownloadUrl()
+            openUpdateDownload(downloadUrl)
+        }
+    }
+
     private fun setupMusicToggle() {
         binding.btnMusicToggle.setOnClickListener {
             viewModel.toggleMusic()
@@ -228,6 +253,41 @@ class MainActivity : AppCompatActivity() {
         binding.progressBar.visibility = if (state.isLoading) View.VISIBLE else View.GONE
         binding.swipeRefresh.isRefreshing = state.isLoading && state.totalRecordsLoaded > 0
         binding.btnRefresh.isEnabled = !state.isLoading
+
+        // Verificación y aviso de actualización desde GitHub Releases
+        binding.btnCheckUpdate.isEnabled = !state.isCheckingUpdate
+        binding.btnCheckUpdate.alpha = if (state.isCheckingUpdate) 0.55f else 1.0f
+
+        val updateInfo = state.availableUpdate
+        binding.layoutUpdateBanner.visibility = if (updateInfo != null) View.VISIBLE else View.GONE
+        if (updateInfo != null) {
+            binding.tvUpdateBannerText.text =
+                getString(R.string.update_banner_format, updateInfo.latestVersion)
+        }
+
+        if (state.shouldShowUpdateDialog && updateInfo != null) {
+            showUpdateAvailableDialog(updateInfo)
+        } else if (!state.shouldShowUpdateDialog && updateDialog?.isShowing == true) {
+            updateDialog?.dismiss()
+        }
+
+        state.updateFeedback?.let { feedback ->
+            val feedbackText = when (feedback) {
+                is UpdateFeedback.UpToDate -> {
+                    val versionLabel = feedback.currentVersion.ifBlank { BuildConfig.VERSION_NAME }
+                    getString(R.string.update_up_to_date_format, versionLabel)
+                }
+
+                is UpdateFeedback.NoReleasesYet -> {
+                    val versionLabel = feedback.currentVersion.ifBlank { BuildConfig.VERSION_NAME }
+                    getString(R.string.update_no_releases_yet, versionLabel)
+                }
+
+                UpdateFeedback.CheckError -> getString(R.string.update_check_error)
+            }
+            Snackbar.make(binding.rootLayout, feedbackText, Snackbar.LENGTH_SHORT).show()
+            viewModel.clearUpdateFeedback()
+        }
 
         // Estado de música navideña
         musicPlayer.setEnabled(state.isMusicEnabled)
@@ -379,5 +439,53 @@ class MainActivity : AppCompatActivity() {
             .into(dialogBinding.ivDialogFullImage)
 
         dialog.show()
+    }
+
+    private fun showUpdateAvailableDialog(info: AppUpdateInfo) {
+        if (updateDialog?.isShowing == true) return
+
+        val baseMessage = getString(
+            R.string.update_dialog_message_format,
+            info.latestVersion,
+            BuildConfig.VERSION_NAME,
+        )
+        val fullMessage = if (info.releaseNotes.isNotBlank()) {
+            getString(R.string.update_dialog_notes_format, baseMessage, info.releaseNotes)
+        } else {
+            baseMessage
+        }
+
+        updateDialog = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.update_dialog_title)
+            .setMessage(fullMessage)
+            .setPositiveButton(R.string.update_dialog_download) { _, _ ->
+                viewModel.dismissUpdateDialog()
+                openUpdateDownload(info.downloadUrl)
+            }
+            .setNegativeButton(R.string.update_dialog_later) { _, _ ->
+                viewModel.dismissUpdateDialog()
+            }
+            .setOnCancelListener {
+                viewModel.dismissUpdateDialog()
+            }
+            .setOnDismissListener {
+                updateDialog = null
+            }
+            .show()
+    }
+
+    private fun openUpdateDownload(url: String) {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Snackbar.make(
+                binding.rootLayout,
+                getString(R.string.update_browser_error),
+                Snackbar.LENGTH_LONG,
+            ).show()
+        }
     }
 }

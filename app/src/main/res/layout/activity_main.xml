@@ -72,6 +72,17 @@
             app:layout_constraintTop_toBottomOf="@id/tvHeaderMainTitle" />
 
         <ImageButton
+            android:id="@+id/btnCheckUpdate"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/cd_check_update"
+            android:src="@drawable/ic_system_update"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <ImageButton
             android:id="@+id/btnMusicToggle"
             android:layout_width="48dp"
             android:layout_height="48dp"
@@ -107,6 +118,67 @@
         app:layout_constraintTop_toBottomOf="@id/layoutHeader"
         app:trackColor="@color/md_theme_primaryContainer" />
 
+    <!-- Collapsible App Update Notification Banner -->
+    <LinearLayout
+        android:id="@+id/layoutUpdateBanner"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="@color/status_actualizacion_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="4dp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/progressBar"
+        tools:visibility="visible">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@string/cd_check_update"
+            android:src="@drawable/ic_system_update"
+            app:tint="@color/status_actualizacion_text" />
+
+        <TextView
+            android:id="@+id/tvUpdateBannerText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/status_actualizacion_text"
+            android:textSize="12.5sp"
+            android:textStyle="bold"
+            tools:text="Nueva versión 1.0.1 disponible" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDownloadUpdate"
+            style="@style/Widget.Material3.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:insetTop="2dp"
+            android:insetBottom="2dp"
+            android:minWidth="0dp"
+            android:minHeight="48dp"
+            android:paddingStart="12dp"
+            android:paddingTop="0dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="0dp"
+            android:text="@string/update_action_download"
+            android:textAllCaps="true"
+            android:textColor="@color/md_theme_onPrimary"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            app:backgroundTint="@color/dark_red_primary"
+            app:cornerRadius="8dp" />
+    </LinearLayout>
+
     <!-- 2x2 Cascading Filters: Año | Mes above Prototipo | Cliente -->
     <LinearLayout
         android:id="@+id/layoutFilters"
@@ -119,7 +191,7 @@
         android:paddingBottom="2dp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/progressBar"
+        app:layout_constraintTop_toBottomOf="@id/layoutUpdateBanner"
         app:layout_constraintWidth_max="720dp">
 
         <LinearLayout

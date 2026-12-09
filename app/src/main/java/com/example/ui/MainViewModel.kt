@@ -8,6 +8,10 @@ import com.example.data.FilterPreferences
 import com.example.data.InMemoryFilterPreferences
 import com.example.data.SavedFilterSelection
 import com.example.data.SubassemblyRepository
+import com.example.data.remote.AppUpdateChecker
+import com.example.data.remote.AppUpdateInfo
+import com.example.data.remote.NoOpAppUpdateChecker
+import com.example.data.remote.UpdateCheckResult
 import com.example.domain.MonthInfo
 import com.example.domain.SubassemblyItem
 import com.example.domain.ValidationStatus
@@ -19,6 +23,12 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+sealed class UpdateFeedback {
+    data class UpToDate(val currentVersion: String) : UpdateFeedback()
+    data class NoReleasesYet(val currentVersion: String) : UpdateFeedback()
+    data object CheckError : UpdateFeedback()
+}
 
 data class MainUiState(
     val isLoading: Boolean = false,
@@ -38,11 +48,16 @@ data class MainUiState(
     val detenidoCount: Int = 0,
     val actualizacionIngenieriaCount: Int = 0,
     val isMusicEnabled: Boolean = true,
+    val availableUpdate: AppUpdateInfo? = null,
+    val isCheckingUpdate: Boolean = false,
+    val shouldShowUpdateDialog: Boolean = false,
+    val updateFeedback: UpdateFeedback? = null,
 )
 
 class MainViewModel(
     private val repository: SubassemblyRepository = SubassemblyRepository(),
     private val filterPreferences: FilterPreferences = InMemoryFilterPreferences(),
+    private val updateChecker: AppUpdateChecker = NoOpAppUpdateChecker,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MainUiState(isLoading = true))
@@ -53,6 +68,7 @@ class MainViewModel(
 
     init {
         loadInitialData()
+        checkForUpdates(userInitiated = false)
     }
 
     private fun loadInitialData() {
@@ -200,6 +216,79 @@ class MainViewModel(
         }
     }
 
+    fun checkForUpdates(userInitiated: Boolean = true) {
+        if (_uiState.value.isCheckingUpdate) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isCheckingUpdate = true,
+                    updateFeedback = null,
+                )
+            }
+            when (val result = runCatching { updateChecker.checkForUpdate() }.getOrElse {
+                UpdateCheckResult.Error(it.localizedMessage ?: "")
+            }) {
+                is UpdateCheckResult.UpdateAvailable -> {
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdate = false,
+                            availableUpdate = result.info,
+                            shouldShowUpdateDialog = true,
+                            updateFeedback = null,
+                        )
+                    }
+                }
+
+                is UpdateCheckResult.UpToDate -> {
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdate = false,
+                            availableUpdate = null,
+                            shouldShowUpdateDialog = false,
+                            updateFeedback = if (userInitiated) {
+                                UpdateFeedback.UpToDate(result.currentVersion)
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
+
+                is UpdateCheckResult.NoReleasesYet -> {
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdate = false,
+                            availableUpdate = null,
+                            shouldShowUpdateDialog = false,
+                            updateFeedback = if (userInitiated) {
+                                UpdateFeedback.NoReleasesYet(result.currentVersion)
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                }
+
+                is UpdateCheckResult.Error -> {
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdate = false,
+                            updateFeedback = if (userInitiated) UpdateFeedback.CheckError else null,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        _uiState.update { it.copy(shouldShowUpdateDialog = false) }
+    }
+
+    fun clearUpdateFeedback() {
+        _uiState.update { it.copy(updateFeedback = null) }
+    }
+
     fun selectYear(year: Int) {
         if (_uiState.value.selectedYear == year) return
         hasRestoredSavedSelection = true
@@ -332,10 +421,11 @@ class MainViewModel(
     class Factory(
         private val repository: SubassemblyRepository = SubassemblyRepository(),
         private val filterPreferences: FilterPreferences = InMemoryFilterPreferences(),
+        private val updateChecker: AppUpdateChecker = NoOpAppUpdateChecker,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return MainViewModel(repository, filterPreferences) as T
+            return MainViewModel(repository, filterPreferences, updateChecker) as T
         }
     }
 }

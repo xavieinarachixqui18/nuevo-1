@@ -1,9 +1,10 @@
 package com.example.config
 
+import com.example.BuildConfig
 import java.net.URI
 
 /**
- * Archivo de configuración centralizada para la URL de la API.
+ * Archivo de configuración centralizada para la URL de la API y actualizaciones.
  * Modifica [API_URL] si cambia el despliegue de Google Apps Script o el servidor backend.
  */
 object ApiConfig {
@@ -13,6 +14,18 @@ object ApiConfig {
 
     const val CONNECT_TIMEOUT_SECONDS: Long = 30L
     const val READ_TIMEOUT_SECONDS: Long = 30L
+
+    val githubRepository: String
+        get() = BuildConfig.GITHUB_REPOSITORY
+
+    fun latestReleaseApiUrl(): String =
+        "https://api.github.com/repos/$githubRepository/releases/latest"
+
+    fun latestReleaseDownloadUrl(): String =
+        "https://github.com/$githubRepository/releases/latest/download/app-release.apk"
+
+    fun latestReleasePageUrl(): String =
+        "https://github.com/$githubRepository/releases/latest"
 
     /**
      * Obtiene la URL base con barra diagonal final requerida por Retrofit a partir de [API_URL].

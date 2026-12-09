@@ -2,11 +2,16 @@ package com.example
 
 import com.example.data.InMemoryFilterPreferences
 import com.example.data.SubassemblyRepository
+import com.example.data.remote.AppUpdateChecker
+import com.example.data.remote.AppUpdateInfo
+import com.example.data.remote.GitHubAppUpdateChecker
 import com.example.data.remote.PrototypeApiService
 import com.example.data.remote.SubassemblyDto
+import com.example.data.remote.UpdateCheckResult
 import com.example.domain.PrototypeParser
 import com.example.domain.ValidationStatus
 import com.example.ui.MainViewModel
+import com.example.ui.UpdateFeedback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -16,8 +21,10 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -247,5 +254,82 @@ class PrototypeParserAndViewModelTest {
         assertEquals(1, state.totalRecordsLoaded)
         assertEquals(1, state.filteredComponents.size)
         assertEquals("JCI", state.selectedCliente)
+    }
+
+    @Test
+    fun `isNewerVersion compares semantic version tags accurately`() {
+        assertTrue(GitHubAppUpdateChecker.isNewerVersion("v1.0.1", "1.0.0"))
+        assertTrue(GitHubAppUpdateChecker.isNewerVersion("v1.10.0", "v1.2.0"))
+        assertTrue(GitHubAppUpdateChecker.isNewerVersion("2.0", "1.9.9"))
+        assertFalse(GitHubAppUpdateChecker.isNewerVersion("v1.0.0", "1.0.0"))
+        assertFalse(GitHubAppUpdateChecker.isNewerVersion("v0.9.9", "1.0.0"))
+        assertFalse(GitHubAppUpdateChecker.isNewerVersion("", "1.0.0"))
+    }
+
+    @Test
+    fun `automatic startup update check exposes available update and supports dialog dismissal`() = runTest {
+        val fakeService = object : PrototypeApiService {
+            override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = emptyList()
+        }
+        val expectedUpdate = AppUpdateInfo(
+            latestVersion = "1.0.2",
+            tagName = "v1.0.2",
+            downloadUrl = "https://github.com/xavieinarachixqui18/nuevo-1/releases/download/v1.0.2/app-release.apk",
+            releaseNotes = "Mejoras de estatus",
+        )
+        val fakeUpdater = object : AppUpdateChecker {
+            override suspend fun checkForUpdate(): UpdateCheckResult =
+                UpdateCheckResult.UpdateAvailable(expectedUpdate)
+        }
+
+        val viewModel = MainViewModel(
+            repository = SubassemblyRepository(fakeService, testDispatcher),
+            filterPreferences = InMemoryFilterPreferences(),
+            updateChecker = fakeUpdater,
+        )
+        advanceUntilIdle()
+
+        var state = viewModel.uiState.value
+        assertEquals(expectedUpdate, state.availableUpdate)
+        assertTrue(state.shouldShowUpdateDialog)
+        assertFalse(state.isCheckingUpdate)
+        assertNull(state.updateFeedback)
+
+        viewModel.dismissUpdateDialog()
+        state = viewModel.uiState.value
+        assertFalse(state.shouldShowUpdateDialog)
+        assertEquals(expectedUpdate, state.availableUpdate)
+    }
+
+    @Test
+    fun `manual update check reports up to date or error feedback only on user request`() = runTest {
+        val fakeService = object : PrototypeApiService {
+            override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = emptyList()
+        }
+        var nextResult: UpdateCheckResult = UpdateCheckResult.Error("Sin red")
+        val fakeUpdater = object : AppUpdateChecker {
+            override suspend fun checkForUpdate(): UpdateCheckResult = nextResult
+        }
+
+        val viewModel = MainViewModel(
+            repository = SubassemblyRepository(fakeService, testDispatcher),
+            filterPreferences = InMemoryFilterPreferences(),
+            updateChecker = fakeUpdater,
+        )
+        advanceUntilIdle()
+
+        // El chequeo automático silencioso no muestra errores de red como feedback
+        assertNull(viewModel.uiState.value.updateFeedback)
+
+        // Al verificar manualmente cuando está al día, sí emite feedback
+        nextResult = UpdateCheckResult.UpToDate("1.0.0")
+        viewModel.checkForUpdates(userInitiated = true)
+        advanceUntilIdle()
+
+        assertEquals(UpdateFeedback.UpToDate("1.0.0"), viewModel.uiState.value.updateFeedback)
+        assertNull(viewModel.uiState.value.availableUpdate)
+
+        viewModel.clearUpdateFeedback()
+        assertNull(viewModel.uiState.value.updateFeedback)
     }
 }

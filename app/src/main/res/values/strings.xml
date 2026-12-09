@@ -39,4 +39,16 @@
     <string name="records_loaded_format">%1$d registros cargados</string>
     <string name="last_updated_format">Actualizado: %1$s</string>
     <string name="image_preview_no_url">Este componente no tiene una URL de imagen válida.</string>
+    <string name="cd_check_update">Buscar actualización de la app</string>
+    <string name="update_banner_format">Nueva versión %1$s disponible</string>
+    <string name="update_action_download">Descargar</string>
+    <string name="update_dialog_title">¡Actualización disponible!</string>
+    <string name="update_dialog_message_format">Está disponible la versión %1$s (actual: %2$s). Descarga e instala el nuevo archivo APK para actualizar la aplicación.</string>
+    <string name="update_dialog_notes_format">%1$s\n\nNovedades:\n%2$s</string>
+    <string name="update_dialog_download">Descargar actualización</string>
+    <string name="update_dialog_later">Más tarde</string>
+    <string name="update_up_to_date_format">Ya tienes la versión más reciente (%1$s).</string>
+    <string name="update_no_releases_yet">Aún no hay versiones publicadas en GitHub Releases (actual: %1$s).</string>
+    <string name="update_check_error">No se pudo verificar si hay actualizaciones. Intenta más tarde.</string>
+    <string name="update_browser_error">No se encontró un navegador para abrir el enlace de descarga.</string>
 </resources>
