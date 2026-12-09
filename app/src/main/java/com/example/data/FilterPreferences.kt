@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.MonthInfo
+import com.example.domain.PrototypeParser
 import com.example.domain.SubassemblyItem
 import com.example.domain.ValidationStatus
 import com.squareup.moshi.JsonClass
@@ -162,8 +163,16 @@ class DataStoreFilterPreferences(
         val rawJson = prefs[KEY_CACHED_DATA_JSON] ?: return null
         val parsed = runCatching { snapshotAdapter.fromJson(rawJson) }.getOrNull() ?: return null
         val restoredItems = parsed.items.map { record ->
-            val status = runCatching { ValidationStatus.valueOf(record.statusName) }
+            val savedStatus = runCatching { ValidationStatus.valueOf(record.statusName) }
                 .getOrDefault(ValidationStatus.OTRO)
+            val (reparsedStatus, reparsedLabel) = PrototypeParser.parseStatus(record.statusLabel)
+            val finalStatus = if (reparsedStatus != ValidationStatus.OTRO) reparsedStatus else savedStatus
+            val finalLabel = when {
+                reparsedStatus != ValidationStatus.OTRO -> reparsedLabel
+                finalStatus == ValidationStatus.DETENIDO -> "DETENIDO DIMENSIONES"
+                finalStatus == ValidationStatus.ACTUALIZACION_INGENIERIA -> "ACTUALIZACIÓN INGENIERÍA"
+                else -> record.statusLabel
+            }
             SubassemblyItem(
                 id = record.id,
                 componentName = record.componentName,
@@ -174,8 +183,8 @@ class DataStoreFilterPreferences(
                     name = record.monthName,
                     order = record.monthOrder,
                 ),
-                status = status,
-                statusLabel = record.statusLabel,
+                status = finalStatus,
+                statusLabel = finalLabel,
                 imageUrl = record.imageUrl,
                 cliente = record.cliente,
             )

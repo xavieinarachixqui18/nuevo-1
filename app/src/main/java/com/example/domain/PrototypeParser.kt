@@ -1,5 +1,7 @@
 package com.example.domain
 
+import java.text.Normalizer
+
 data class MonthInfo(
     val code: String,
     val name: String,
@@ -18,6 +20,7 @@ enum class ValidationStatus {
     VALIDADO,
     NO_REVISADO,
     DETENIDO,
+    ACTUALIZACION_INGENIERIA,
     OTRO,
 }
 
@@ -51,6 +54,8 @@ object PrototypeParser {
     )
 
     private val prototypeRegex = Regex("""^PR(\d{2})-\d+([A-Z]+)$""")
+    private val diacriticsRegex = Regex("""\p{InCombiningDiacriticalMarks}+""")
+    private val separatorRegex = Regex("""[_\s]+""")
 
     fun parsePrototypeCode(rawCode: String): ParsedPrototype? {
         val normalized = rawCode.trim().uppercase()
@@ -66,13 +71,23 @@ object PrototypeParser {
     }
 
     fun parseStatus(rawStatus: String?): Pair<ValidationStatus, String> {
-        val normalized = rawStatus?.trim()?.uppercase().orEmpty()
+        val rawUpper = rawStatus?.trim()?.uppercase().orEmpty()
+        if (rawUpper.isEmpty()) {
+            return ValidationStatus.OTRO to "SIN ESTATUS"
+        }
+
+        val normalized = Normalizer.normalize(rawUpper, Normalizer.Form.NFD)
+            .replace(diacriticsRegex, "")
+            .replace(separatorRegex, " ")
+            .trim()
+
         return when (normalized) {
             "VALIDADO" -> ValidationStatus.VALIDADO to "VALIDADO"
-            "NO REVISADO", "NO_REVISADO" -> ValidationStatus.NO_REVISADO to "NO REVISADO"
-            "DETENIDO" -> ValidationStatus.DETENIDO to "DETENIDO"
-            "" -> ValidationStatus.OTRO to "SIN ESTATUS"
-            else -> ValidationStatus.OTRO to normalized
+            "NO REVISADO" -> ValidationStatus.NO_REVISADO to "NO REVISADO"
+            "DETENIDO", "DETENIDO DIMENSIONES" -> ValidationStatus.DETENIDO to "DETENIDO DIMENSIONES"
+            "ACTUALIZACION INGENIERIA", "ACTUALIZACION DE INGENIERIA" ->
+                ValidationStatus.ACTUALIZACION_INGENIERIA to "ACTUALIZACIÓN INGENIERÍA"
+            else -> ValidationStatus.OTRO to rawUpper
         }
     }
 

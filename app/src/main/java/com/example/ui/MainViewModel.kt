@@ -36,6 +36,7 @@ data class MainUiState(
     val validadoCount: Int = 0,
     val noRevisadoCount: Int = 0,
     val detenidoCount: Int = 0,
+    val actualizacionIngenieriaCount: Int = 0,
     val isMusicEnabled: Boolean = true,
 )
 
@@ -181,6 +182,9 @@ class MainViewModel(
                 validadoCount = components.count { c -> c.status == ValidationStatus.VALIDADO },
                 noRevisadoCount = components.count { c -> c.status == ValidationStatus.NO_REVISADO },
                 detenidoCount = components.count { c -> c.status == ValidationStatus.DETENIDO },
+                actualizacionIngenieriaCount = components.count { c ->
+                    c.status == ValidationStatus.ACTUALIZACION_INGENIERIA
+                },
                 isMusicEnabled = savedSelection?.musicEnabled ?: it.isMusicEnabled,
             )
         }
@@ -212,6 +216,7 @@ class MainViewModel(
                 validadoCount = 0,
                 noRevisadoCount = 0,
                 detenidoCount = 0,
+                actualizacionIngenieriaCount = 0,
             )
         }
         persistSelection(year = year, monthCode = null, prototypeCode = null)
@@ -233,6 +238,7 @@ class MainViewModel(
                 validadoCount = 0,
                 noRevisadoCount = 0,
                 detenidoCount = 0,
+                actualizacionIngenieriaCount = 0,
             )
         }
         persistSelection(year = currentYear, monthCode = month.code, prototypeCode = null)
@@ -254,6 +260,9 @@ class MainViewModel(
                 validadoCount = components.count { c -> c.status == ValidationStatus.VALIDADO },
                 noRevisadoCount = components.count { c -> c.status == ValidationStatus.NO_REVISADO },
                 detenidoCount = components.count { c -> c.status == ValidationStatus.DETENIDO },
+                actualizacionIngenieriaCount = components.count { c ->
+                    c.status == ValidationStatus.ACTUALIZACION_INGENIERIA
+                },
             )
         }
         persistSelection(

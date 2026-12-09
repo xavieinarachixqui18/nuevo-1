@@ -48,11 +48,17 @@
     <color name="status_no_revisado_text">#2563EB</color>
     <color name="status_no_revisado_border">#93C5FD</color>
 
-    <!-- DETENIDO = Rojo -->
+    <!-- DETENIDO DIMENSIONES = Rojo -->
     <color name="status_detenido_main">#DC2626</color>
     <color name="status_detenido_bg">#FEE2E2</color>
     <color name="status_detenido_text">#DC2626</color>
     <color name="status_detenido_border">#FCA5A5</color>
+
+    <!-- ACTUALIZACIÓN INGENIERÍA = Amarillo -->
+    <color name="status_actualizacion_main">#EAB308</color>
+    <color name="status_actualizacion_bg">#FDE047</color>
+    <color name="status_actualizacion_text">#713F12</color>
+    <color name="status_actualizacion_border">#CA8A04</color>
 
     <!-- Fallback Neutral -->
     <color name="status_other_main">#64748B</color>

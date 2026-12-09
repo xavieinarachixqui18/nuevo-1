@@ -48,20 +48,29 @@ function parsePrototypeCode(rawCode) {
 }
 
 function parseStatus(rawStatus) {
-  const normalized = String(rawStatus || "").trim().toUpperCase();
+  const rawUpper = String(rawStatus || "").trim().toUpperCase();
+  if (!rawUpper) {
+    return { status: "OTRO", label: "SIN ESTATUS" };
+  }
+  const normalized = rawUpper
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[_\s]+/g, " ")
+    .trim();
+
   if (normalized === "VALIDADO") {
     return { status: "VALIDADO", label: "VALIDADO" };
   }
-  if (normalized === "NO REVISADO" || normalized === "NO_REVISADO") {
+  if (normalized === "NO REVISADO") {
     return { status: "NO_REVISADO", label: "NO REVISADO" };
   }
-  if (normalized === "DETENIDO") {
-    return { status: "DETENIDO", label: "DETENIDO" };
+  if (normalized === "DETENIDO" || normalized === "DETENIDO DIMENSIONES") {
+    return { status: "DETENIDO", label: "DETENIDO DIMENSIONES" };
   }
-  if (!normalized) {
-    return { status: "OTRO", label: "SIN ESTATUS" };
+  if (normalized === "ACTUALIZACION INGENIERIA" || normalized === "ACTUALIZACION DE INGENIERIA") {
+    return { status: "ACTUALIZACION_INGENIERIA", label: "ACTUALIZACIÓN INGENIERÍA" };
   }
-  return { status: "OTRO", label: normalized };
+  return { status: "OTRO", label: rawUpper };
 }
 
 function buildImageCandidates(rawUrl) {
@@ -129,10 +138,24 @@ function loadCachedData() {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.items)) return null;
-    const restoredItems = parsed.items.map((item) => ({
-      ...item,
-      imageCandidates: buildImageCandidates(item.rawImageUrl),
-    }));
+    const restoredItems = parsed.items.map((item) => {
+      const reparsed = parseStatus(item.statusLabel);
+      const finalStatus = reparsed.status !== "OTRO" ? reparsed.status : item.status;
+      const finalLabel =
+        reparsed.status !== "OTRO"
+          ? reparsed.label
+          : finalStatus === "DETENIDO"
+          ? "DETENIDO DIMENSIONES"
+          : finalStatus === "ACTUALIZACION_INGENIERIA"
+          ? "ACTUALIZACIÓN INGENIERÍA"
+          : item.statusLabel;
+      return {
+        ...item,
+        status: finalStatus,
+        statusLabel: finalLabel,
+        imageCandidates: buildImageCandidates(item.rawImageUrl),
+      };
+    });
     return {
       items: restoredItems,
       lastUpdatedTime: typeof parsed.lastUpdatedTime === "string" ? parsed.lastUpdatedTime : "",
@@ -215,6 +238,7 @@ const dom = {
   countValidado: document.getElementById("countValidado"),
   countNoRevisado: document.getElementById("countNoRevisado"),
   countDetenido: document.getElementById("countDetenido"),
+  countActualizacion: document.getElementById("countActualizacion"),
 
   componentsList: document.getElementById("componentsList"),
   emptyStateCard: document.getElementById("emptyStateCard"),
@@ -363,6 +387,13 @@ function statusMeta(status) {
         "M15.73 3H8.27L3 8.27v7.46L8.27 21h7.46L21 15.73V8.27L15.73 3zM16 14.59L14.59 16 12 13.41 9.41 16 8 14.59 10.59 12 8 9.41 9.41 8 12 10.59 14.59 8 16 9.41 13.41 12 16 14.59z",
     };
   }
+  if (status === "ACTUALIZACION_INGENIERIA") {
+    return {
+      cls: "status-actualizacion",
+      iconPath:
+        "M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z",
+    };
+  }
   return {
     cls: "status-other",
     iconPath:
@@ -484,11 +515,13 @@ function render() {
     const vCount = components.filter((c) => c.status === "VALIDADO").length;
     const nrCount = components.filter((c) => c.status === "NO_REVISADO").length;
     const dCount = components.filter((c) => c.status === "DETENIDO").length;
+    const aiCount = components.filter((c) => c.status === "ACTUALIZACION_INGENIERIA").length;
     const label = components.length === 1 ? "1 componente" : `${components.length} componentes`;
     dom.summaryTitle.textContent = `${state.selectedPrototype} • ${label}`;
     dom.countValidado.textContent = `${vCount} V`;
     dom.countNoRevisado.textContent = `${nrCount} NR`;
     dom.countDetenido.textContent = `${dCount} D`;
+    dom.countActualizacion.textContent = `${aiCount} AI`;
   }
 
   const showErrorFull = Boolean(state.errorMessage && state.allItems.length === 0 && !state.isLoading);

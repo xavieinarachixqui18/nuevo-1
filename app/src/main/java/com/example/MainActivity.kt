@@ -196,6 +196,11 @@ class MainActivity : AppCompatActivity() {
             R.color.status_detenido_bg,
             R.color.status_detenido_border,
         )
+        tintSummaryPill(
+            binding.tvCountActualizacion,
+            R.color.status_actualizacion_bg,
+            R.color.status_actualizacion_border,
+        )
     }
 
     private fun tintSummaryPill(view: View, bgColorRes: Int, borderColorRes: Int) {
@@ -301,6 +306,7 @@ class MainActivity : AppCompatActivity() {
             binding.tvCountValidado.text = "${state.validadoCount} V"
             binding.tvCountNoRevisado.text = "${state.noRevisadoCount} NR"
             binding.tvCountDetenido.text = "${state.detenidoCount} D"
+            binding.tvCountActualizacion.text = "${state.actualizacionIngenieriaCount} AI"
         }
 
         // Lista vertical de componentes y estados vacíos/error

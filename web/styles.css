@@ -24,6 +24,11 @@
   --detenido-bg: #FEE2E2;
   --detenido-border: #FCA5A5;
 
+  --actualizacion-main: #EAB308;
+  --actualizacion-bg: #FDE047;
+  --actualizacion-text: #713F12;
+  --actualizacion-border: #CA8A04;
+
   --other-main: #64748B;
   --other-bg: #F1F5F9;
   --other-border: #CBD5E1;
@@ -397,6 +402,12 @@ body {
   border-color: var(--detenido-border);
 }
 
+.pill-actualizacion {
+  color: var(--actualizacion-text);
+  background: var(--actualizacion-bg);
+  border-color: var(--actualizacion-border);
+}
+
 /* Components List */
 .main-content {
   flex: 1;
@@ -508,6 +519,13 @@ body {
   color: var(--detenido-main);
   background: var(--detenido-bg);
   border-color: var(--detenido-border);
+}
+
+.status-actualizacion .status-strip { background: var(--actualizacion-main); }
+.status-actualizacion .status-badge {
+  color: var(--actualizacion-text);
+  background: var(--actualizacion-bg);
+  border-color: var(--actualizacion-border);
 }
 
 .status-other .status-strip { background: var(--other-main); }

@@ -76,6 +76,7 @@
             android:paddingTop="3dp"
             android:paddingEnd="10dp"
             android:paddingBottom="3dp"
+            app:layout_constrainedWidth="true"
             app:layout_constraintBottom_toBottomOf="@id/ivComponentImage"
             app:layout_constraintEnd_toStartOf="@id/ivChevron"
             app:layout_constraintHorizontal_bias="0.5"
@@ -94,10 +95,13 @@
                 android:id="@+id/tvStatusLabel"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:letterSpacing="0.03"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:letterSpacing="0.02"
+                android:maxLines="2"
                 android:textAllCaps="true"
                 android:textColor="@color/status_validado_text"
-                android:textSize="13sp"
+                android:textSize="12.5sp"
                 android:textStyle="bold"
                 tools:text="VALIDADO" />
         </LinearLayout>

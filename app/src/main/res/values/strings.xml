@@ -25,7 +25,8 @@
     <string name="error_retry">Reintentar</string>
     <string name="status_validado">VALIDADO</string>
     <string name="status_no_revisado">NO REVISADO</string>
-    <string name="status_detenido">DETENIDO</string>
+    <string name="status_detenido">DETENIDO DIMENSIONES</string>
+    <string name="status_actualizacion_ingenieria">ACTUALIZACIÓN INGENIERÍA</string>
     <string name="cd_component_image">Imagen del componente %1$s</string>
     <string name="cd_refresh_icon">Actualizar datos</string>
     <string name="cd_status_icon">Ícono de estatus %1$s</string>

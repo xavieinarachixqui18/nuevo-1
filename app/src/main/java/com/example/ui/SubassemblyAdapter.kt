@@ -60,7 +60,7 @@ class SubassemblyAdapter(
                 binding.ivComponentImage.setImageResource(R.drawable.ic_image_placeholder)
             }
 
-            // Aplicación de colores por estatus: VALIDADO=Verde, NO REVISADO=Azul, DETENIDO=Rojo
+            // Aplicación de colores por estatus: VALIDADO=Verde, NO REVISADO=Azul, DETENIDO DIMENSIONES=Rojo, ACTUALIZACIÓN INGENIERÍA=Amarillo
             val (mainColorRes, bgColorRes, textColorRes, borderColorRes, iconRes) = when (item.status) {
                 ValidationStatus.VALIDADO -> StatusStyle(
                     R.color.status_validado_main,
@@ -84,6 +84,14 @@ class SubassemblyAdapter(
                     R.color.status_detenido_text,
                     R.color.status_detenido_border,
                     R.drawable.ic_error_stop,
+                )
+
+                ValidationStatus.ACTUALIZACION_INGENIERIA -> StatusStyle(
+                    R.color.status_actualizacion_main,
+                    R.color.status_actualizacion_bg,
+                    R.color.status_actualizacion_text,
+                    R.color.status_actualizacion_border,
+                    R.drawable.ic_engineering_update,
                 )
 
                 ValidationStatus.OTRO -> StatusStyle(
