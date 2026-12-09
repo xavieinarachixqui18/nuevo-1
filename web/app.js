@@ -157,16 +157,33 @@ function applyStatusTimestamps(newItems, previousItems, queretaroEntryStamp) {
   const previousMap = new Map(keyItemsWithOccurrence(previousItems || []));
   return keyItemsWithOccurrence(newItems).map(([key, item]) => {
     const prev = previousMap.get(key);
-    const preserved =
+    const prevHistory =
+      prev && Array.isArray(prev.statusHistory) && prev.statusHistory.length > 0
+        ? prev.statusHistory
+        : prev && prev.entryDate
+        ? [{ status: prev.status, statusLabel: prev.statusLabel, date: prev.entryDate }]
+        : [];
+    if (
       prev &&
       prev.status === item.status &&
       prev.statusLabel === item.statusLabel &&
       prev.entryDate
-        ? prev.entryDate
-        : queretaroEntryStamp;
+    ) {
+      return {
+        ...item,
+        entryDate: prev.entryDate,
+        statusHistory: prevHistory,
+      };
+    }
+    const newEntry = {
+      status: item.status,
+      statusLabel: item.statusLabel,
+      date: queretaroEntryStamp,
+    };
     return {
       ...item,
-      entryDate: preserved,
+      entryDate: queretaroEntryStamp,
+      statusHistory: [newEntry, ...prevHistory],
     };
   });
 }
@@ -245,11 +262,39 @@ function loadCachedData() {
           : finalStatus === "DETENIDO"
           ? "DETENIDO DIMENSIONES"
           : item.statusLabel;
+      const trimmedEntryDate = typeof item.entryDate === "string" ? item.entryDate.trim() : "";
+      const rawHistory = Array.isArray(item.statusHistory) ? item.statusHistory : [];
+      const restoredHistory = rawHistory
+        .map((entry) => {
+          const entryDate = typeof entry?.date === "string" ? entry.date.trim() : "";
+          if (!entryDate) return null;
+          const repEntry = parseStatus(entry.statusLabel);
+          const finalEntryStatus = repEntry.status !== "OTRO" ? repEntry.status : entry.status || "OTRO";
+          const finalEntryLabel =
+            repEntry.status !== "OTRO"
+              ? repEntry.label
+              : finalEntryStatus === "DETENIDO"
+              ? "DETENIDO DIMENSIONES"
+              : entry.statusLabel;
+          return {
+            status: finalEntryStatus,
+            statusLabel: finalEntryLabel,
+            date: entryDate,
+          };
+        })
+        .filter(Boolean);
+      const finalHistory =
+        restoredHistory.length > 0
+          ? restoredHistory
+          : trimmedEntryDate
+          ? [{ status: finalStatus, statusLabel: finalLabel, date: trimmedEntryDate }]
+          : [];
       return {
         ...item,
         status: finalStatus,
         statusLabel: finalLabel,
-        entryDate: typeof item.entryDate === "string" ? item.entryDate.trim() : "",
+        entryDate: trimmedEntryDate,
+        statusHistory: finalHistory,
         imageCandidates: buildImageCandidates(item.rawImageUrl),
       };
     });
@@ -274,6 +319,7 @@ function saveCachedData(items, lastUpdatedTime) {
       statusLabel: item.statusLabel,
       cliente: item.cliente,
       entryDate: item.entryDate || "",
+      statusHistory: Array.isArray(item.statusHistory) ? item.statusHistory : [],
       rawImageUrl: item.rawImageUrl,
     }));
     localStorage.setItem(
@@ -304,6 +350,7 @@ const state = {
   selectedCliente: null,
   musicEnabled: true,
   hasRestoredSavedSelection: false,
+  expandedHistoryIds: new Set(),
 };
 
 // Referencias DOM
@@ -644,9 +691,19 @@ function renderComponentsList(components) {
   dom.componentsList.innerHTML = "";
   for (const item of components) {
     const meta = statusMeta(item.status);
+    const resolvedHistory =
+      Array.isArray(item.statusHistory) && item.statusHistory.length > 0
+        ? item.statusHistory
+        : item.entryDate
+        ? [{ status: item.status, statusLabel: item.statusLabel, date: item.entryDate }]
+        : [];
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "component-item-group";
+    wrapper.setAttribute("role", "listitem");
+
     const row = document.createElement("div");
     row.className = `component-row ${meta.cls}`;
-    row.setAttribute("role", "listitem");
     row.tabIndex = 0;
 
     const strip = document.createElement("div");
@@ -675,11 +732,31 @@ function renderComponentsList(components) {
     badge.appendChild(badgeText);
     statusRow.appendChild(badge);
 
+    let dateBtn = null;
     if (item.entryDate) {
-      const dateEl = document.createElement("span");
-      dateEl.className = "entry-date";
-      dateEl.textContent = item.entryDate;
-      statusRow.appendChild(dateEl);
+      dateBtn = document.createElement("button");
+      dateBtn.type = "button";
+      dateBtn.className = "entry-date-btn";
+      dateBtn.setAttribute(
+        "aria-label",
+        `Mostrar historial de cambios de estatus del ${item.entryDate}`
+      );
+      const isExpanded =
+        resolvedHistory.length > 0 && state.expandedHistoryIds.has(item.id);
+      dateBtn.setAttribute("aria-expanded", String(isExpanded));
+
+      const dateTextEl = document.createElement("span");
+      dateTextEl.textContent = item.entryDate;
+
+      const arrowSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      arrowSvg.setAttribute("viewBox", "0 0 24 24");
+      arrowSvg.setAttribute("aria-hidden", "true");
+      arrowSvg.setAttribute("class", "entry-date-arrow");
+      arrowSvg.innerHTML = '<path fill="currentColor" d="M7 10l5 5 5-5z"/>';
+
+      dateBtn.appendChild(dateTextEl);
+      dateBtn.appendChild(arrowSvg);
+      statusRow.appendChild(dateBtn);
     }
 
     info.appendChild(name);
@@ -696,6 +773,60 @@ function renderComponentsList(components) {
     row.appendChild(info);
     row.appendChild(chevron);
 
+    const historyDropdown = document.createElement("div");
+    historyDropdown.className = "history-dropdown";
+    const initialExpanded =
+      resolvedHistory.length > 0 && state.expandedHistoryIds.has(item.id);
+    historyDropdown.classList.toggle("hidden", !initialExpanded);
+
+    if (resolvedHistory.length > 0) {
+      const header = document.createElement("p");
+      header.className = "history-dropdown-header";
+      header.textContent = `Historial de cambios (${resolvedHistory.length})`;
+
+      const list = document.createElement("div");
+      list.className = "history-dropdown-list";
+
+      for (const entry of resolvedHistory) {
+        const entryMeta = statusMeta(entry.status);
+        const entryRow = document.createElement("div");
+        entryRow.className = "history-entry-row";
+
+        const pill = document.createElement("span");
+        pill.className = `history-status-pill ${entryMeta.cls}`;
+        pill.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${entryMeta.iconPath}"/></svg>`;
+        const pillText = document.createElement("span");
+        pillText.textContent = entry.statusLabel;
+        pill.appendChild(pillText);
+
+        const entryDateEl = document.createElement("span");
+        entryDateEl.className = "history-entry-date";
+        entryDateEl.textContent = entry.date;
+
+        entryRow.appendChild(pill);
+        entryRow.appendChild(entryDateEl);
+        list.appendChild(entryRow);
+      }
+
+      historyDropdown.appendChild(header);
+      historyDropdown.appendChild(list);
+    }
+
+    if (dateBtn) {
+      dateBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (resolvedHistory.length === 0) return;
+        const nextExpanded = !state.expandedHistoryIds.has(item.id);
+        if (nextExpanded) {
+          state.expandedHistoryIds.add(item.id);
+        } else {
+          state.expandedHistoryIds.delete(item.id);
+        }
+        dateBtn.setAttribute("aria-expanded", String(nextExpanded));
+        historyDropdown.classList.toggle("hidden", !nextExpanded);
+      });
+    }
+
     const openModal = () => openImageModal(item);
     row.addEventListener("click", openModal);
     row.addEventListener("keydown", (e) => {
@@ -705,7 +836,9 @@ function renderComponentsList(components) {
       }
     });
 
-    dom.componentsList.appendChild(row);
+    wrapper.appendChild(row);
+    wrapper.appendChild(historyDropdown);
+    dom.componentsList.appendChild(wrapper);
   }
 }
 
@@ -990,11 +1123,18 @@ function init() {
     applyLoadedItems(cached.items, cached.lastUpdatedTime, prefs);
     render();
     syncAudioPlayback();
-    if (cached.items.some((item) => !item.entryDate)) {
+    if (cached.items.some((item) => !item.entryDate || !Array.isArray(item.statusHistory) || item.statusHistory.length === 0)) {
       fetchQueretaroTime().then((now) => {
-        const filled = cached.items.map((item) =>
-          item.entryDate ? item : { ...item, entryDate: now.entryStamp }
-        );
+        const filled = cached.items.map((item) => {
+          const entryDate = item.entryDate || now.entryStamp;
+          const statusHistory =
+            Array.isArray(item.statusHistory) && item.statusHistory.length > 0
+              ? item.statusHistory
+              : entryDate
+              ? [{ status: item.status, statusLabel: item.statusLabel, date: entryDate }]
+              : [];
+          return { ...item, entryDate, statusHistory };
+        });
         saveCachedData(filled, cached.lastUpdatedTime);
         applyLoadedItems(filled, cached.lastUpdatedTime, prefs);
         render();

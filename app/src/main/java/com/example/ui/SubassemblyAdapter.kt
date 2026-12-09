@@ -2,6 +2,7 @@ package com.example.ui
 
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
+import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
@@ -14,7 +15,9 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
 import com.example.R
+import com.example.databinding.ItemStatusHistoryEntryBinding
 import com.example.databinding.ItemSubassemblyBinding
+import com.example.domain.StatusHistoryEntry
 import com.example.domain.SubassemblyItem
 import com.example.domain.ValidationStatus
 
@@ -22,13 +25,15 @@ class SubassemblyAdapter(
     private val onItemClick: (SubassemblyItem) -> Unit,
 ) : ListAdapter<SubassemblyItem, SubassemblyAdapter.SubassemblyViewHolder>(DiffCallback) {
 
+    private val expandedHistoryIds = mutableSetOf<String>()
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): SubassemblyViewHolder {
         val binding = ItemSubassemblyBinding.inflate(
             LayoutInflater.from(parent.context),
             parent,
             false,
         )
-        return SubassemblyViewHolder(binding, onItemClick)
+        return SubassemblyViewHolder(binding, expandedHistoryIds, onItemClick)
     }
 
     override fun onBindViewHolder(holder: SubassemblyViewHolder, position: Int) {
@@ -52,6 +57,7 @@ class SubassemblyAdapter(
 
     class SubassemblyViewHolder(
         private val binding: ItemSubassemblyBinding,
+        private val expandedHistoryIds: MutableSet<String>,
         private val onItemClick: (SubassemblyItem) -> Unit,
     ) : RecyclerView.ViewHolder(binding.root) {
 
@@ -66,13 +72,25 @@ class SubassemblyAdapter(
 
             binding.tvComponentName.text = item.componentName
             binding.tvStatusLabel.text = item.statusLabel
+
+            val resolvedHistory = item.statusHistory.ifEmpty {
+                if (item.entryDate.isNotBlank()) {
+                    listOf(StatusHistoryEntry(item.status, item.statusLabel, item.entryDate))
+                } else {
+                    emptyList()
+                }
+            }
+
             if (item.entryDate.isNotBlank()) {
                 binding.tvEntryDate.text = item.entryDate
-                binding.tvEntryDate.visibility = View.VISIBLE
+                binding.layoutEntryDateTrigger.visibility = View.VISIBLE
+                binding.layoutEntryDateTrigger.contentDescription =
+                    context.getString(R.string.cd_toggle_status_history, item.entryDate)
             } else {
                 binding.tvEntryDate.text = ""
-                binding.tvEntryDate.visibility = View.GONE
+                binding.layoutEntryDateTrigger.visibility = View.GONE
             }
+
             binding.ivComponentImage.contentDescription =
                 context.getString(R.string.cd_component_image, item.componentName)
             binding.ivStatusIcon.contentDescription =
@@ -94,39 +112,7 @@ class SubassemblyAdapter(
 
             // Aplicación de colores por estatus:
             // VALIDADO=Verde, NO REVISADO=Azul, DETENIDO=Rojo con palpitación hacia Amarillo
-            val style = when (item.status) {
-                ValidationStatus.VALIDADO -> StatusStyle(
-                    R.color.status_validado_main,
-                    R.color.status_validado_bg,
-                    R.color.status_validado_text,
-                    R.color.status_validado_border,
-                    R.drawable.ic_check_circle,
-                )
-
-                ValidationStatus.NO_REVISADO -> StatusStyle(
-                    R.color.status_no_revisado_main,
-                    R.color.status_no_revisado_bg,
-                    R.color.status_no_revisado_text,
-                    R.color.status_no_revisado_border,
-                    R.drawable.ic_pending,
-                )
-
-                ValidationStatus.DETENIDO -> StatusStyle(
-                    R.color.status_detenido_main,
-                    R.color.status_detenido_bg,
-                    R.color.status_detenido_text,
-                    R.color.status_detenido_border,
-                    R.drawable.ic_error_stop,
-                )
-
-                ValidationStatus.OTRO -> StatusStyle(
-                    R.color.status_other_main,
-                    R.color.status_other_bg,
-                    R.color.status_other_text,
-                    R.color.status_other_border,
-                    R.drawable.ic_pending,
-                )
-            }
+            val style = styleForStatus(item.status)
 
             val mainColor = ContextCompat.getColor(context, style.mainColorRes)
             binding.viewStatusStrip.setBackgroundColor(mainColor)
@@ -147,10 +133,68 @@ class SubassemblyAdapter(
             binding.layoutStatusBadge.scaleX = 1f
             binding.layoutStatusBadge.scaleY = 1f
 
+            // Lista desplegable del historial de cambios al presionar sobre la fecha
+            val isExpanded = resolvedHistory.isNotEmpty() && expandedHistoryIds.contains(item.id)
+            renderHistoryDropdown(context, resolvedHistory, isExpanded)
+
+            binding.layoutEntryDateTrigger.setOnClickListener {
+                if (resolvedHistory.isEmpty()) return@setOnClickListener
+                val nextExpanded = if (expandedHistoryIds.contains(item.id)) {
+                    expandedHistoryIds.remove(item.id)
+                    false
+                } else {
+                    expandedHistoryIds.add(item.id)
+                    true
+                }
+                renderHistoryDropdown(context, resolvedHistory, nextExpanded)
+            }
+
             startHeartbeatIfNeeded()
 
             binding.root.setOnClickListener {
                 onItemClick(item)
+            }
+        }
+
+        private fun renderHistoryDropdown(
+            context: Context,
+            history: List<StatusHistoryEntry>,
+            expanded: Boolean,
+        ) {
+            binding.ivEntryDateArrow.rotation = if (expanded) 180f else 0f
+            binding.layoutHistoryDropdown.visibility = if (expanded && history.isNotEmpty()) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+            if (!expanded || history.isEmpty()) return
+
+            binding.tvHistoryHeader.text =
+                context.getString(R.string.history_dropdown_title_format, history.size)
+            val container = binding.layoutHistoryEntries
+            container.removeAllViews()
+
+            val inflater = LayoutInflater.from(context)
+            val density = context.resources.displayMetrics.density
+            val strokePx = (1f * density).toInt().coerceAtLeast(1)
+
+            history.forEach { entry ->
+                val entryBinding = ItemStatusHistoryEntryBinding.inflate(inflater, container, false)
+                val entryStyle = styleForStatus(entry.status)
+                entryBinding.ivHistoryStatusIcon.setImageResource(entryStyle.iconRes)
+                entryBinding.ivHistoryStatusIcon.clearColorFilter()
+                entryBinding.tvHistoryStatusLabel.text = entry.statusLabel
+                entryBinding.tvHistoryStatusLabel.setTextColor(
+                    ContextCompat.getColor(context, entryStyle.textColorRes),
+                )
+                entryBinding.tvHistoryDate.text = entry.date
+                entryBinding.layoutHistoryStatusBadge.background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 999f * density
+                    setColor(ContextCompat.getColor(context, entryStyle.bgColorRes))
+                    setStroke(strokePx, ContextCompat.getColor(context, entryStyle.borderColorRes))
+                }
+                container.addView(entryBinding.root)
             }
         }
 
@@ -227,6 +271,40 @@ class SubassemblyAdapter(
     }
 
     companion object {
+        private fun styleForStatus(status: ValidationStatus): StatusStyle = when (status) {
+            ValidationStatus.VALIDADO -> StatusStyle(
+                R.color.status_validado_main,
+                R.color.status_validado_bg,
+                R.color.status_validado_text,
+                R.color.status_validado_border,
+                R.drawable.ic_check_circle,
+            )
+
+            ValidationStatus.NO_REVISADO -> StatusStyle(
+                R.color.status_no_revisado_main,
+                R.color.status_no_revisado_bg,
+                R.color.status_no_revisado_text,
+                R.color.status_no_revisado_border,
+                R.drawable.ic_pending,
+            )
+
+            ValidationStatus.DETENIDO -> StatusStyle(
+                R.color.status_detenido_main,
+                R.color.status_detenido_bg,
+                R.color.status_detenido_text,
+                R.color.status_detenido_border,
+                R.drawable.ic_error_stop,
+            )
+
+            ValidationStatus.OTRO -> StatusStyle(
+                R.color.status_other_main,
+                R.color.status_other_bg,
+                R.color.status_other_text,
+                R.color.status_other_border,
+                R.drawable.ic_pending,
+            )
+        }
+
         fun evaluateHeartbeat(phase: Float): Pair<Float, Float> {
             val p = phase.coerceIn(0f, 1f)
             return when {

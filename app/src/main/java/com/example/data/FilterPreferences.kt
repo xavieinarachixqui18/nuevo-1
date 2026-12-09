@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.MonthInfo
 import com.example.domain.PrototypeParser
+import com.example.domain.StatusHistoryEntry
 import com.example.domain.SubassemblyItem
 import com.example.domain.ValidationStatus
 import com.squareup.moshi.JsonClass
@@ -31,6 +32,13 @@ data class CachedSubassembliesSnapshot(
 )
 
 @JsonClass(generateAdapter = true)
+internal data class CachedStatusHistoryRecord(
+    val statusName: String,
+    val statusLabel: String,
+    val date: String,
+)
+
+@JsonClass(generateAdapter = true)
 internal data class CachedSubassemblyRecord(
     val id: String,
     val componentName: String,
@@ -44,6 +52,7 @@ internal data class CachedSubassemblyRecord(
     val imageUrl: String,
     val cliente: String = "SIN CLIENTE",
     val entryDate: String = "",
+    val statusHistory: List<CachedStatusHistoryRecord> = emptyList(),
 )
 
 @JsonClass(generateAdapter = true)
@@ -173,6 +182,32 @@ class DataStoreFilterPreferences(
                 finalStatus == ValidationStatus.DETENIDO -> "DETENIDO DIMENSIONES"
                 else -> record.statusLabel
             }
+            val trimmedEntryDate = record.entryDate.trim()
+            val restoredHistory = record.statusHistory.mapNotNull { entry ->
+                val entryDate = entry.date.trim()
+                if (entryDate.isEmpty()) return@mapNotNull null
+                val savedEntryStatus = runCatching { ValidationStatus.valueOf(entry.statusName) }
+                    .getOrDefault(ValidationStatus.OTRO)
+                val (reparsedEntryStatus, reparsedEntryLabel) = PrototypeParser.parseStatus(entry.statusLabel)
+                val finalEntryStatus =
+                    if (reparsedEntryStatus != ValidationStatus.OTRO) reparsedEntryStatus else savedEntryStatus
+                val finalEntryLabel = when {
+                    reparsedEntryStatus != ValidationStatus.OTRO -> reparsedEntryLabel
+                    finalEntryStatus == ValidationStatus.DETENIDO -> "DETENIDO DIMENSIONES"
+                    else -> entry.statusLabel
+                }
+                StatusHistoryEntry(
+                    status = finalEntryStatus,
+                    statusLabel = finalEntryLabel,
+                    date = entryDate,
+                )
+            }.ifEmpty {
+                if (trimmedEntryDate.isNotEmpty()) {
+                    listOf(StatusHistoryEntry(finalStatus, finalLabel, trimmedEntryDate))
+                } else {
+                    emptyList()
+                }
+            }
             SubassemblyItem(
                 id = record.id,
                 componentName = record.componentName,
@@ -187,7 +222,8 @@ class DataStoreFilterPreferences(
                 statusLabel = finalLabel,
                 imageUrl = record.imageUrl,
                 cliente = record.cliente,
-                entryDate = record.entryDate.trim(),
+                entryDate = trimmedEntryDate,
+                statusHistory = restoredHistory,
             )
         }
         return CachedSubassembliesSnapshot(
@@ -213,6 +249,13 @@ class DataStoreFilterPreferences(
                     imageUrl = item.imageUrl,
                     cliente = item.cliente,
                     entryDate = item.entryDate,
+                    statusHistory = item.statusHistory.map { historyEntry ->
+                        CachedStatusHistoryRecord(
+                            statusName = historyEntry.status.name,
+                            statusLabel = historyEntry.statusLabel,
+                            date = historyEntry.date,
+                        )
+                    },
                 )
             },
         )

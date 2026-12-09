@@ -212,8 +212,20 @@ class PrototypeParserAndViewModelTest {
         val components = viewModel.uiState.value.filteredComponents
         assertEquals(3, components.size)
         assertEquals("09/12/2026 12:18", components[0].entryDate) // MANIFOLD conservó su hora original
-        assertEquals("09/12/2026 15:40", components[1].entryDate) // VALVULA cambió estatus -> nueva hora
+        assertEquals(1, components[0].statusHistory.size)
+        assertEquals(ValidationStatus.VALIDADO, components[0].statusHistory[0].status)
+        assertEquals("09/12/2026 12:18", components[0].statusHistory[0].date)
+
+        assertEquals("09/12/2026 15:40", components[1].entryDate) // VALVULA cambió estatus -> nueva hora + historial
+        assertEquals(2, components[1].statusHistory.size)
+        assertEquals(ValidationStatus.VALIDADO, components[1].statusHistory[0].status)
+        assertEquals("09/12/2026 15:40", components[1].statusHistory[0].date)
+        assertEquals(ValidationStatus.NO_REVISADO, components[1].statusHistory[1].status)
+        assertEquals("09/12/2026 12:18", components[1].statusHistory[1].date)
+
         assertEquals("09/12/2026 15:40", components[2].entryDate) // TUBO es nuevo -> nueva hora
+        assertEquals(1, components[2].statusHistory.size)
+        assertEquals(ValidationStatus.DETENIDO, components[2].statusHistory[0].status)
     }
 
     @Test

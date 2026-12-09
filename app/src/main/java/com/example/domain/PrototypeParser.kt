@@ -23,6 +23,12 @@ enum class ValidationStatus {
     OTRO,
 }
 
+data class StatusHistoryEntry(
+    val status: ValidationStatus,
+    val statusLabel: String,
+    val date: String,
+)
+
 data class SubassemblyItem(
     val id: String,
     val componentName: String,
@@ -34,6 +40,7 @@ data class SubassemblyItem(
     val imageUrl: String,
     val cliente: String = "SIN CLIENTE",
     val entryDate: String = "",
+    val statusHistory: List<StatusHistoryEntry> = emptyList(),
 )
 
 object PrototypeParser {

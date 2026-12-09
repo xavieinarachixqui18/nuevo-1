@@ -15,6 +15,7 @@ import com.example.data.remote.QueretaroTimeProvider
 import com.example.data.remote.SystemQueretaroTimeProvider
 import com.example.data.remote.UpdateCheckResult
 import com.example.domain.MonthInfo
+import com.example.domain.StatusHistoryEntry
 import com.example.domain.SubassemblyItem
 import com.example.domain.ValidationStatus
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,10 +78,28 @@ class MainViewModel(
 
             if (cachedSnapshot != null) {
                 val hasMissingTimestamps = cachedSnapshot.items.any { it.entryDate.isBlank() }
-                val resolvedItems = if (hasMissingTimestamps && cachedSnapshot.items.isNotEmpty()) {
-                    val now = resolveCurrentQueretaroTime()
+                val hasMissingHistory = cachedSnapshot.items.any { it.statusHistory.isEmpty() }
+                val resolvedItems = if ((hasMissingTimestamps || hasMissingHistory) && cachedSnapshot.items.isNotEmpty()) {
+                    val now = if (hasMissingTimestamps) resolveCurrentQueretaroTime() else null
                     cachedSnapshot.items.map { item ->
-                        if (item.entryDate.isBlank()) item.copy(entryDate = now.entryStamp) else item
+                        val resolvedDate = item.entryDate.ifBlank { now?.entryStamp.orEmpty() }
+                        val resolvedHistory = item.statusHistory.ifEmpty {
+                            if (resolvedDate.isNotBlank()) {
+                                listOf(
+                                    StatusHistoryEntry(
+                                        status = item.status,
+                                        statusLabel = item.statusLabel,
+                                        date = resolvedDate,
+                                    ),
+                                )
+                            } else {
+                                emptyList()
+                            }
+                        }
+                        item.copy(
+                            entryDate = resolvedDate,
+                            statusHistory = resolvedHistory,
+                        )
                     }.also { updated ->
                         runCatching {
                             filterPreferences.saveCachedSubassemblies(
@@ -169,17 +188,40 @@ class MainViewModel(
         val previousByKey = keyItemsWithOccurrence(previousItems).toMap()
         return keyItemsWithOccurrence(newItems).map { (key, item) ->
             val previous = previousByKey[key]
-            val timestamp = if (
+            val previousHistory = previous?.statusHistory.orEmpty().ifEmpty {
+                if (previous != null && previous.entryDate.isNotBlank()) {
+                    listOf(
+                        StatusHistoryEntry(
+                            status = previous.status,
+                            statusLabel = previous.statusLabel,
+                            date = previous.entryDate,
+                        ),
+                    )
+                } else {
+                    emptyList()
+                }
+            }
+            if (
                 previous != null &&
                 previous.status == item.status &&
                 previous.statusLabel == item.statusLabel &&
                 previous.entryDate.isNotBlank()
             ) {
-                previous.entryDate
+                item.copy(
+                    entryDate = previous.entryDate,
+                    statusHistory = previousHistory,
+                )
             } else {
-                queretaroEntryStamp
+                val newEntry = StatusHistoryEntry(
+                    status = item.status,
+                    statusLabel = item.statusLabel,
+                    date = queretaroEntryStamp,
+                )
+                item.copy(
+                    entryDate = queretaroEntryStamp,
+                    statusHistory = listOf(newEntry) + previousHistory,
+                )
             }
-            item.copy(entryDate = timestamp)
         }
     }
 
