@@ -153,10 +153,17 @@ function keyItemsWithOccurrence(items) {
   });
 }
 
+function attachHistoryKeys(items) {
+  return keyItemsWithOccurrence(items).map(([historyKey, item]) => ({
+    ...item,
+    historyKey,
+  }));
+}
+
 function applyStatusTimestamps(newItems, previousItems, queretaroEntryStamp) {
   const previousMap = new Map(keyItemsWithOccurrence(previousItems || []));
-  return keyItemsWithOccurrence(newItems).map(([key, item]) => {
-    const prev = previousMap.get(key);
+  return keyItemsWithOccurrence(newItems).map(([historyKey, item]) => {
+    const prev = previousMap.get(historyKey);
     const prevHistory =
       prev && Array.isArray(prev.statusHistory) && prev.statusHistory.length > 0
         ? prev.statusHistory
@@ -171,6 +178,7 @@ function applyStatusTimestamps(newItems, previousItems, queretaroEntryStamp) {
     ) {
       return {
         ...item,
+        historyKey,
         entryDate: prev.entryDate,
         statusHistory: prevHistory,
       };
@@ -182,6 +190,7 @@ function applyStatusTimestamps(newItems, previousItems, queretaroEntryStamp) {
     };
     return {
       ...item,
+      historyKey,
       entryDate: queretaroEntryStamp,
       statusHistory: [newEntry, ...prevHistory],
     };
@@ -299,7 +308,7 @@ function loadCachedData() {
       };
     });
     return {
-      items: restoredItems,
+      items: attachHistoryKeys(restoredItems),
       lastUpdatedTime: typeof parsed.lastUpdatedTime === "string" ? parsed.lastUpdatedTime : "",
     };
   } catch {
@@ -342,6 +351,8 @@ function formatTimestamp(date) {
 const state = {
   allItems: [],
   isLoading: false,
+  isFetching: false,
+  lastFetchAt: 0,
   errorMessage: null,
   lastUpdatedTime: null,
   selectedYear: null,
@@ -732,6 +743,7 @@ function renderComponentsList(components) {
     badge.appendChild(badgeText);
     statusRow.appendChild(badge);
 
+    const itemKey = item.historyKey || item.id;
     let dateBtn = null;
     if (item.entryDate) {
       dateBtn = document.createElement("button");
@@ -742,7 +754,7 @@ function renderComponentsList(components) {
         `Mostrar historial de cambios de estatus del ${item.entryDate}`
       );
       const isExpanded =
-        resolvedHistory.length > 0 && state.expandedHistoryIds.has(item.id);
+        resolvedHistory.length > 0 && state.expandedHistoryIds.has(itemKey);
       dateBtn.setAttribute("aria-expanded", String(isExpanded));
 
       const dateTextEl = document.createElement("span");
@@ -776,7 +788,7 @@ function renderComponentsList(components) {
     const historyDropdown = document.createElement("div");
     historyDropdown.className = "history-dropdown";
     const initialExpanded =
-      resolvedHistory.length > 0 && state.expandedHistoryIds.has(item.id);
+      resolvedHistory.length > 0 && state.expandedHistoryIds.has(itemKey);
     historyDropdown.classList.toggle("hidden", !initialExpanded);
 
     if (resolvedHistory.length > 0) {
@@ -816,11 +828,11 @@ function renderComponentsList(components) {
       dateBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         if (resolvedHistory.length === 0) return;
-        const nextExpanded = !state.expandedHistoryIds.has(item.id);
+        const nextExpanded = !state.expandedHistoryIds.has(itemKey);
         if (nextExpanded) {
-          state.expandedHistoryIds.add(item.id);
+          state.expandedHistoryIds.add(itemKey);
         } else {
-          state.expandedHistoryIds.delete(item.id);
+          state.expandedHistoryIds.delete(itemKey);
         }
         dateBtn.setAttribute("aria-expanded", String(nextExpanded));
         historyDropdown.classList.toggle("hidden", !nextExpanded);
@@ -883,10 +895,37 @@ function applyLoadedItems(items, updatedTime, saved) {
   state.errorMessage = null;
 }
 
-async function fetchData() {
-  state.isLoading = true;
-  state.errorMessage = null;
-  render();
+function hasItemsContentChanged(prevItems, nextItems) {
+  if (!Array.isArray(prevItems) || prevItems.length !== nextItems.length) {
+    return true;
+  }
+  for (let i = 0; i < nextItems.length; i += 1) {
+    const a = prevItems[i];
+    const b = nextItems[i];
+    if (
+      a.historyKey !== b.historyKey ||
+      a.status !== b.status ||
+      a.statusLabel !== b.statusLabel ||
+      a.cliente !== b.cliente ||
+      a.rawImageUrl !== b.rawImageUrl ||
+      a.entryDate !== b.entryDate ||
+      (a.statusHistory?.length || 0) !== (b.statusHistory?.length || 0)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function fetchData({ silent = false } = {}) {
+  if (state.isFetching) return;
+  state.isFetching = true;
+
+  if (!silent) {
+    state.isLoading = true;
+    state.errorMessage = null;
+    render();
+  }
 
   const saved = !state.hasRestoredSavedSelection && state.selectedYear == null ? loadPreferences() : null;
   if (saved) {
@@ -943,19 +982,37 @@ async function fetchData() {
       state.allItems.length > 0 ? state.allItems : loadCachedData()?.items || [];
     const stampedItems = applyStatusTimestamps(items, previousItems, queretaroNow.entryStamp);
     const updatedTime = queretaroNow.headerStamp;
+    state.lastFetchAt = Date.now();
+
+    const changed = hasItemsContentChanged(state.allItems, stampedItems);
     saveCachedData(stampedItems, updatedTime);
-    applyLoadedItems(stampedItems, updatedTime, saved);
-    render();
-  } catch (err) {
-    state.isLoading = false;
-    state.errorMessage =
-      err.name === "AbortError"
-        ? "Tiempo de espera agotado al conectar con el servidor."
-        : err.message || "Error de red inesperado";
-    if (state.allItems.length > 0) {
-      showToast(state.errorMessage);
+
+    if (silent && state.allItems.length > 0 && !changed) {
+      state.lastUpdatedTime = updatedTime;
+      state.errorMessage = null;
+      dom.headerMeta.textContent = `${state.allItems.length} registros cargados • Actualizado ${state.lastUpdatedTime}`;
+    } else {
+      applyLoadedItems(stampedItems, updatedTime, saved);
+      render();
     }
-    render();
+  } catch (err) {
+    if (!silent) {
+      state.isLoading = false;
+      state.errorMessage =
+        err.name === "AbortError"
+          ? "Tiempo de espera agotado al conectar con el servidor."
+          : err.message || "Error de red inesperado";
+      if (state.allItems.length > 0) {
+        showToast(state.errorMessage);
+      }
+      render();
+    }
+  } finally {
+    state.isFetching = false;
+    if (state.isLoading) {
+      state.isLoading = false;
+      render();
+    }
   }
 }
 
@@ -1091,8 +1148,8 @@ function init() {
     }
   });
 
-  dom.btnRefresh.addEventListener("click", fetchData);
-  dom.btnRetry.addEventListener("click", fetchData);
+  dom.btnRefresh.addEventListener("click", () => fetchData({ silent: false }));
+  dom.btnRetry.addEventListener("click", () => fetchData({ silent: false }));
 
   dom.btnMusicToggle.addEventListener("click", () => {
     state.musicEnabled = !state.musicEnabled;
@@ -1106,7 +1163,12 @@ function init() {
     if (e.target === dom.imageModal) closeImageModal();
   });
 
-  document.addEventListener("visibilitychange", syncAudioPlayback);
+  document.addEventListener("visibilitychange", () => {
+    syncAudioPlayback();
+    if (!document.hidden && Date.now() - state.lastFetchAt >= 30000) {
+      fetchData({ silent: true });
+    }
+  });
   setupMusicInteractionUnlock();
 
   startSnowfall(document.getElementById("snowHeaderCanvas"), {
@@ -1124,27 +1186,39 @@ function init() {
     render();
     syncAudioPlayback();
     if (cached.items.some((item) => !item.entryDate || !Array.isArray(item.statusHistory) || item.statusHistory.length === 0)) {
-      fetchQueretaroTime().then((now) => {
-        const filled = cached.items.map((item) => {
-          const entryDate = item.entryDate || now.entryStamp;
-          const statusHistory =
-            Array.isArray(item.statusHistory) && item.statusHistory.length > 0
-              ? item.statusHistory
-              : entryDate
-              ? [{ status: item.status, statusLabel: item.statusLabel, date: entryDate }]
-              : [];
-          return { ...item, entryDate, statusHistory };
+      fetchQueretaroTime()
+        .then((now) => {
+          const filled = cached.items.map((item) => {
+            const entryDate = item.entryDate || now.entryStamp;
+            const statusHistory =
+              Array.isArray(item.statusHistory) && item.statusHistory.length > 0
+                ? item.statusHistory
+                : entryDate
+                ? [{ status: item.status, statusLabel: item.statusLabel, date: entryDate }]
+                : [];
+            return { ...item, entryDate, statusHistory };
+          });
+          saveCachedData(filled, cached.lastUpdatedTime);
+          applyLoadedItems(filled, cached.lastUpdatedTime, prefs);
+          render();
+        })
+        .finally(() => {
+          fetchData({ silent: true });
         });
-        saveCachedData(filled, cached.lastUpdatedTime);
-        applyLoadedItems(filled, cached.lastUpdatedTime, prefs);
-        render();
-      });
+    } else {
+      fetchData({ silent: true });
     }
   } else {
     render();
     syncAudioPlayback();
-    fetchData();
+    fetchData({ silent: false });
   }
+
+  setInterval(() => {
+    if (!document.hidden && !state.isFetching) {
+      fetchData({ silent: true });
+    }
+  }, 60000);
 }
 
 init();
