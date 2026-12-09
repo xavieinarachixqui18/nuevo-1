@@ -45,6 +45,7 @@ data class MainUiState(
     val validadoCount: Int = 0,
     val noRevisadoCount: Int = 0,
     val detenidoCount: Int = 0,
+    val detenidoPlanoCount: Int = 0,
     val isMusicEnabled: Boolean = true,
     val availableUpdate: AppUpdateInfo? = null,
     val isCheckingUpdate: Boolean = false,
@@ -259,6 +260,7 @@ class MainViewModel(
                 validadoCount = components.count { c -> c.status == ValidationStatus.VALIDADO },
                 noRevisadoCount = components.count { c -> c.status == ValidationStatus.NO_REVISADO },
                 detenidoCount = components.count { c -> c.status == ValidationStatus.DETENIDO },
+                detenidoPlanoCount = components.count { c -> c.status == ValidationStatus.DETENIDO_PLANO },
                 isMusicEnabled = savedSelection?.musicEnabled ?: it.isMusicEnabled,
             )
         }
@@ -363,6 +365,7 @@ class MainViewModel(
                 validadoCount = 0,
                 noRevisadoCount = 0,
                 detenidoCount = 0,
+                detenidoPlanoCount = 0,
             )
         }
         persistSelection(year = year, monthCode = null, prototypeCode = null)
@@ -384,6 +387,7 @@ class MainViewModel(
                 validadoCount = 0,
                 noRevisadoCount = 0,
                 detenidoCount = 0,
+                detenidoPlanoCount = 0,
             )
         }
         persistSelection(year = currentYear, monthCode = month.code, prototypeCode = null)
@@ -405,6 +409,7 @@ class MainViewModel(
                 validadoCount = components.count { c -> c.status == ValidationStatus.VALIDADO },
                 noRevisadoCount = components.count { c -> c.status == ValidationStatus.NO_REVISADO },
                 detenidoCount = components.count { c -> c.status == ValidationStatus.DETENIDO },
+                detenidoPlanoCount = components.count { c -> c.status == ValidationStatus.DETENIDO_PLANO },
             )
         }
         persistSelection(

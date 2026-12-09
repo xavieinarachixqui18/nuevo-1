@@ -1,9 +1,12 @@
 package com.example.ui
 
+import android.animation.ArgbEvaluator
+import android.animation.ValueAnimator
 import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AccelerateDecelerateInterpolator
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -32,12 +35,33 @@ class SubassemblyAdapter(
         holder.bind(getItem(position))
     }
 
+    override fun onViewAttachedToWindow(holder: SubassemblyViewHolder) {
+        super.onViewAttachedToWindow(holder)
+        holder.startBlinkIfNeeded()
+    }
+
+    override fun onViewDetachedFromWindow(holder: SubassemblyViewHolder) {
+        holder.stopBlink()
+        super.onViewDetachedFromWindow(holder)
+    }
+
+    override fun onViewRecycled(holder: SubassemblyViewHolder) {
+        holder.stopBlink()
+        super.onViewRecycled(holder)
+    }
+
     class SubassemblyViewHolder(
         private val binding: ItemSubassemblyBinding,
         private val onItemClick: (SubassemblyItem) -> Unit,
     ) : RecyclerView.ViewHolder(binding.root) {
 
+        private var boundStatus: ValidationStatus? = null
+        private var blinkAnimator: ValueAnimator? = null
+        private var currentPillDrawable: GradientDrawable? = null
+
         fun bind(item: SubassemblyItem) {
+            stopBlink()
+            boundStatus = item.status
             val context = binding.root.context
 
             binding.tvComponentName.text = item.componentName
@@ -68,8 +92,10 @@ class SubassemblyAdapter(
                 binding.ivComponentImage.setImageResource(R.drawable.ic_image_placeholder)
             }
 
-            // Aplicación de colores por estatus: VALIDADO=Verde, NO REVISADO=Azul, DETENIDO DIMENSIONES=Rojo
-            val (mainColorRes, bgColorRes, textColorRes, borderColorRes, iconRes) = when (item.status) {
+            // Aplicación de colores por estatus:
+            // VALIDADO=Verde, NO REVISADO=Azul, DETENIDO DIMENSIONES=Rojo,
+            // DETENIDO SE ACTUALIZÓ PLANO=Amarillo/Rojo alternando constantemente
+            val style = when (item.status) {
                 ValidationStatus.VALIDADO -> StatusStyle(
                     R.color.status_validado_main,
                     R.color.status_validado_bg,
@@ -94,6 +120,14 @@ class SubassemblyAdapter(
                     R.drawable.ic_error_stop,
                 )
 
+                ValidationStatus.DETENIDO_PLANO -> StatusStyle(
+                    R.color.status_detenido_plano_yellow_main,
+                    R.color.status_detenido_plano_yellow_bg,
+                    R.color.status_detenido_plano_yellow_text,
+                    R.color.status_detenido_plano_yellow_border,
+                    R.drawable.ic_plan_update,
+                )
+
                 ValidationStatus.OTRO -> StatusStyle(
                     R.color.status_other_main,
                     R.color.status_other_bg,
@@ -103,24 +137,78 @@ class SubassemblyAdapter(
                 )
             }
 
-            binding.viewStatusStrip.setBackgroundColor(ContextCompat.getColor(context, mainColorRes))
-            binding.tvStatusLabel.setTextColor(ContextCompat.getColor(context, textColorRes))
-            binding.ivStatusIcon.setImageResource(iconRes)
+            val mainColor = ContextCompat.getColor(context, style.mainColorRes)
+            binding.viewStatusStrip.setBackgroundColor(mainColor)
+            binding.tvStatusLabel.setTextColor(ContextCompat.getColor(context, style.textColorRes))
+            binding.ivStatusIcon.setImageResource(style.iconRes)
+            if (item.status == ValidationStatus.DETENIDO_PLANO) {
+                binding.ivStatusIcon.setColorFilter(mainColor)
+            } else {
+                binding.ivStatusIcon.clearColorFilter()
+            }
 
+            val density = context.resources.displayMetrics.density
+            val strokePx = (1f * density).toInt().coerceAtLeast(1)
             val pillDrawable = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 999f * context.resources.displayMetrics.density
-                setColor(ContextCompat.getColor(context, bgColorRes))
-                setStroke(
-                    (1f * context.resources.displayMetrics.density).toInt(),
-                    ContextCompat.getColor(context, borderColorRes),
-                )
+                cornerRadius = 999f * density
+                setColor(ContextCompat.getColor(context, style.bgColorRes))
+                setStroke(strokePx, ContextCompat.getColor(context, style.borderColorRes))
             }
+            currentPillDrawable = pillDrawable
             binding.layoutStatusBadge.background = pillDrawable
+
+            startBlinkIfNeeded()
 
             binding.root.setOnClickListener {
                 onItemClick(item)
             }
+        }
+
+        fun startBlinkIfNeeded() {
+            if (boundStatus != ValidationStatus.DETENIDO_PLANO) return
+            if (blinkAnimator?.isRunning == true) return
+            val pillDrawable = currentPillDrawable ?: return
+            val context = binding.root.context
+            val density = context.resources.displayMetrics.density
+            val strokePx = (1f * density).toInt().coerceAtLeast(1)
+
+            val yellowMain = ContextCompat.getColor(context, R.color.status_detenido_plano_yellow_main)
+            val yellowBg = ContextCompat.getColor(context, R.color.status_detenido_plano_yellow_bg)
+            val yellowText = ContextCompat.getColor(context, R.color.status_detenido_plano_yellow_text)
+            val yellowBorder = ContextCompat.getColor(context, R.color.status_detenido_plano_yellow_border)
+
+            val redMain = ContextCompat.getColor(context, R.color.status_detenido_plano_red_main)
+            val redBg = ContextCompat.getColor(context, R.color.status_detenido_plano_red_bg)
+            val redText = ContextCompat.getColor(context, R.color.status_detenido_plano_red_text)
+            val redBorder = ContextCompat.getColor(context, R.color.status_detenido_plano_red_border)
+
+            val evaluator = ArgbEvaluator()
+            blinkAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 700L
+                repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.REVERSE
+                interpolator = AccelerateDecelerateInterpolator()
+                addUpdateListener { animator ->
+                    val fraction = animator.animatedValue as Float
+                    val mainColor = evaluator.evaluate(fraction, yellowMain, redMain) as Int
+                    val bgColor = evaluator.evaluate(fraction, yellowBg, redBg) as Int
+                    val textColor = evaluator.evaluate(fraction, yellowText, redText) as Int
+                    val borderColor = evaluator.evaluate(fraction, yellowBorder, redBorder) as Int
+
+                    binding.viewStatusStrip.setBackgroundColor(mainColor)
+                    binding.ivStatusIcon.setColorFilter(mainColor)
+                    binding.tvStatusLabel.setTextColor(textColor)
+                    pillDrawable.setColor(bgColor)
+                    pillDrawable.setStroke(strokePx, borderColor)
+                }
+                start()
+            }
+        }
+
+        fun stopBlink() {
+            blinkAnimator?.cancel()
+            blinkAnimator = null
         }
     }
 

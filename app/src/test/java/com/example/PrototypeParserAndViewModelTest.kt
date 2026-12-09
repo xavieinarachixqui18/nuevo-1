@@ -83,6 +83,18 @@ class PrototypeParserAndViewModelTest {
             PrototypeParser.parseStatus("DETENIDO DIMENSIONES"),
         )
         assertEquals(
+            ValidationStatus.DETENIDO_PLANO to "DETENIDO SE ACTUALIZÓ PLANO",
+            PrototypeParser.parseStatus("DETENIDO SE AFTUALIZO PLANO"),
+        )
+        assertEquals(
+            ValidationStatus.DETENIDO_PLANO to "DETENIDO SE ACTUALIZÓ PLANO",
+            PrototypeParser.parseStatus("DETENIDO SE ACTUALIZÓ PLANO"),
+        )
+        assertEquals(
+            ValidationStatus.DETENIDO_PLANO to "DETENIDO SE ACTUALIZÓ PLANO",
+            PrototypeParser.parseStatus("detenido se actualizo plano"),
+        )
+        assertEquals(
             ValidationStatus.OTRO to "ACTUALIZACIÓN INGENIERÍA",
             PrototypeParser.parseStatus("ACTUALIZACIÓN INGENIERÍA"),
         )
@@ -118,6 +130,7 @@ class PrototypeParserAndViewModelTest {
             override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
                 SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "JCI"),
                 SubassemblyDto("VALVULA", "PR26-003DC", "DETENIDO DIMENSIONES", "https://example.com/2.jpg", "JCI"),
+                SubassemblyDto("BRACKET", "PR26-003DC", "DETENIDO SE AFTUALIZO PLANO", "https://example.com/5.jpg", "JCI"),
                 SubassemblyDto("SENSOR", "PR26-001NV", "NO REVISADO", "https://example.com/3.jpg", "LG"),
                 SubassemblyDto("BOMBA", "PR25-002EN", "VALIDADO", "https://example.com/4.jpg", "MABE"),
             )
@@ -151,12 +164,15 @@ class PrototypeParserAndViewModelTest {
         viewModel.selectPrototype("PR26-003DC")
         state = viewModel.uiState.value
         assertEquals("JCI", state.selectedCliente)
-        assertEquals(2, state.filteredComponents.size)
+        assertEquals(3, state.filteredComponents.size)
         assertEquals("09/12/2026 12:18", state.filteredComponents[0].entryDate)
         assertEquals("09/12/2026 12:18", state.filteredComponents[1].entryDate)
+        assertEquals("09/12/2026 12:18", state.filteredComponents[2].entryDate)
+        assertEquals(ValidationStatus.DETENIDO_PLANO, state.filteredComponents[2].status)
         assertEquals(1, state.validadoCount)
         assertEquals(0, state.noRevisadoCount)
         assertEquals(1, state.detenidoCount)
+        assertEquals(1, state.detenidoPlanoCount)
     }
 
     @Test

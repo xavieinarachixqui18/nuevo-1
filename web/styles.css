@@ -24,6 +24,16 @@
   --detenido-bg: #FEE2E2;
   --detenido-border: #FCA5A5;
 
+  --detenido-plano-yellow-main: #EAB308;
+  --detenido-plano-yellow-bg: #FEF08A;
+  --detenido-plano-yellow-text: #92400E;
+  --detenido-plano-yellow-border: #FACC15;
+
+  --detenido-plano-red-main: #DC2626;
+  --detenido-plano-red-bg: #FECACA;
+  --detenido-plano-red-text: #B91C1C;
+  --detenido-plano-red-border: #F87171;
+
   --other-main: #64748B;
   --other-bg: #F1F5F9;
   --other-border: #CBD5E1;
@@ -367,14 +377,14 @@ body {
 .summary-pills {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
 }
 
 .summary-pill {
-  padding: 2px 8px;
+  padding: 2px 6px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   border: 1px solid transparent;
 }
@@ -395,6 +405,16 @@ body {
   color: var(--detenido-main);
   background: var(--detenido-bg);
   border-color: var(--detenido-border);
+}
+
+.pill-detenido-plano {
+  color: var(--detenido-plano-yellow-text);
+  background: var(--detenido-plano-yellow-bg);
+  border-color: var(--detenido-plano-yellow-border);
+}
+
+.pill-detenido-plano.is-active {
+  animation: pulse-yellow-red-badge 0.7s ease-in-out infinite alternate;
 }
 
 /* Components List */
@@ -523,6 +543,43 @@ body {
   color: var(--detenido-main);
   background: var(--detenido-bg);
   border-color: var(--detenido-border);
+}
+
+.status-detenido-plano .status-strip {
+  background: var(--detenido-plano-yellow-main);
+  animation: pulse-yellow-red-strip 0.7s ease-in-out infinite alternate;
+}
+.status-detenido-plano .status-badge {
+  color: var(--detenido-plano-yellow-text);
+  background: var(--detenido-plano-yellow-bg);
+  border-color: var(--detenido-plano-yellow-border);
+  animation: pulse-yellow-red-badge 0.7s ease-in-out infinite alternate;
+}
+.status-detenido-plano .status-badge svg {
+  animation: pulse-yellow-red-icon 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes pulse-yellow-red-strip {
+  0% { background: var(--detenido-plano-yellow-main); }
+  100% { background: var(--detenido-plano-red-main); }
+}
+
+@keyframes pulse-yellow-red-badge {
+  0% {
+    color: var(--detenido-plano-yellow-text);
+    background: var(--detenido-plano-yellow-bg);
+    border-color: var(--detenido-plano-yellow-border);
+  }
+  100% {
+    color: var(--detenido-plano-red-text);
+    background: var(--detenido-plano-red-bg);
+    border-color: var(--detenido-plano-red-border);
+  }
+}
+
+@keyframes pulse-yellow-red-icon {
+  0% { color: var(--detenido-plano-yellow-main); }
+  100% { color: var(--detenido-plano-red-main); }
 }
 
 .status-other .status-strip { background: var(--other-main); }

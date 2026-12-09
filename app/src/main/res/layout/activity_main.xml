@@ -424,23 +424,25 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:textColor="@color/dark_red_deep"
             android:textSize="12sp"
             android:textStyle="bold"
-            tools:text="PR26-003DC • 3 componentes" />
+            tools:text="PR26-003DC • 4 componentes" />
 
         <TextView
             android:id="@+id/tvCountValidado"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="4dp"
             android:background="@drawable/bg_status_pill"
-            android:paddingStart="8dp"
+            android:paddingStart="6dp"
             android:paddingTop="2dp"
-            android:paddingEnd="8dp"
+            android:paddingEnd="6dp"
             android:paddingBottom="2dp"
             android:textColor="@color/status_validado_text"
-            android:textSize="11sp"
+            android:textSize="10.5sp"
             android:textStyle="bold"
             tools:text="1 V" />
 
@@ -448,14 +450,14 @@
             android:id="@+id/tvCountNoRevisado"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="4dp"
             android:background="@drawable/bg_status_pill"
-            android:paddingStart="8dp"
+            android:paddingStart="6dp"
             android:paddingTop="2dp"
-            android:paddingEnd="8dp"
+            android:paddingEnd="6dp"
             android:paddingBottom="2dp"
             android:textColor="@color/status_no_revisado_text"
-            android:textSize="11sp"
+            android:textSize="10.5sp"
             android:textStyle="bold"
             tools:text="1 NR" />
 
@@ -463,16 +465,31 @@
             android:id="@+id/tvCountDetenido"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="4dp"
             android:background="@drawable/bg_status_pill"
-            android:paddingStart="8dp"
+            android:paddingStart="6dp"
             android:paddingTop="2dp"
-            android:paddingEnd="8dp"
+            android:paddingEnd="6dp"
             android:paddingBottom="2dp"
             android:textColor="@color/status_detenido_text"
-            android:textSize="11sp"
+            android:textSize="10.5sp"
             android:textStyle="bold"
             tools:text="1 D" />
+
+        <TextView
+            android:id="@+id/tvCountDetenidoPlano"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/bg_status_pill"
+            android:paddingStart="6dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="2dp"
+            android:textColor="@color/status_detenido_plano_text"
+            android:textSize="10.5sp"
+            android:textStyle="bold"
+            tools:text="1 DP" />
     </LinearLayout>
 
     <!-- Vertical List & States -->
