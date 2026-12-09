@@ -6,7 +6,12 @@ import com.example.data.remote.AppUpdateChecker
 import com.example.data.remote.AppUpdateInfo
 import com.example.data.remote.GitHubAppUpdateChecker
 import com.example.data.remote.PrototypeApiService
+import com.example.data.remote.QueretaroNow
+import com.example.data.remote.QueretaroTimeProvider
+import com.example.data.remote.RemoteQueretaroTimeProvider
 import com.example.data.remote.SubassemblyDto
+import com.example.data.remote.SystemQueretaroTimeProvider
+import com.example.data.remote.TimeApiZoneDto
 import com.example.data.remote.UpdateCheckResult
 import com.example.domain.PrototypeParser
 import com.example.domain.ValidationStatus
@@ -94,17 +99,37 @@ class PrototypeParserAndViewModelTest {
     }
 
     @Test
+    fun `QueretaroTimeProvider formats timeapi DTO and system clock in America_Mexico_City`() = runTest {
+        val fromDto = RemoteQueretaroTimeProvider.formatFromDto(
+            TimeApiZoneDto(year = 2026, month = 12, day = 9, hour = 12, minute = 18, seconds = 5),
+        )
+        assertEquals(QueretaroNow("09/12/2026 12:18", "09/12 12:18:05"), fromDto)
+
+        // 2026-12-09T18:18:05Z -> 12:18:05 en Querétaro (UTC-6)
+        val fixedUtcMillis = 1796840285000L
+        val systemNow = SystemQueretaroTimeProvider { fixedUtcMillis }.getCurrentTime()
+        assertEquals("09/12/2026 12:18", systemNow.entryStamp)
+        assertEquals("09/12 12:18:05", systemNow.headerStamp)
+    }
+
+    @Test
     fun `cascading filters update months, prototypes, automatic cliente display, entryDate, and components`() = runTest {
         val fakeService = object : PrototypeApiService {
             override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
-                SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "JCI", fecha = "2026-12-09T06:00:00.000Z"),
-                SubassemblyDto("VALVULA", "PR26-003DC", "DETENIDO DIMENSIONES", "https://example.com/2.jpg", "JCI", fechaIngreso = "08/12/2026"),
+                SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "JCI"),
+                SubassemblyDto("VALVULA", "PR26-003DC", "DETENIDO DIMENSIONES", "https://example.com/2.jpg", "JCI"),
                 SubassemblyDto("SENSOR", "PR26-001NV", "NO REVISADO", "https://example.com/3.jpg", "LG"),
                 SubassemblyDto("BOMBA", "PR25-002EN", "VALIDADO", "https://example.com/4.jpg", "MABE"),
             )
         }
+        val fixedTimeProvider = object : QueretaroTimeProvider {
+            override suspend fun getCurrentTime() = QueretaroNow("09/12/2026 12:18", "09/12 12:18:00")
+        }
 
-        val viewModel = MainViewModel(SubassemblyRepository(fakeService, testDispatcher))
+        val viewModel = MainViewModel(
+            repository = SubassemblyRepository(fakeService, testDispatcher),
+            timeProvider = fixedTimeProvider,
+        )
         advanceUntilIdle()
 
         var state = viewModel.uiState.value
@@ -122,16 +147,58 @@ class PrototypeParserAndViewModelTest {
         assertEquals(listOf("PR26-003DC"), state.availablePrototypes)
         assertNull(state.selectedCliente)
 
-        // Al seleccionar PR26-003DC muestra inmediatamente componentes, fecha de ingreso y cliente (JCI)
+        // Al seleccionar PR26-003DC muestra inmediatamente componentes, horario Querétaro y cliente (JCI)
         viewModel.selectPrototype("PR26-003DC")
         state = viewModel.uiState.value
         assertEquals("JCI", state.selectedCliente)
         assertEquals(2, state.filteredComponents.size)
-        assertEquals("09/12/2026", state.filteredComponents[0].entryDate)
-        assertEquals("08/12/2026", state.filteredComponents[1].entryDate)
+        assertEquals("09/12/2026 12:18", state.filteredComponents[0].entryDate)
+        assertEquals("09/12/2026 12:18", state.filteredComponents[1].entryDate)
         assertEquals(1, state.validadoCount)
         assertEquals(0, state.noRevisadoCount)
         assertEquals(1, state.detenidoCount)
+    }
+
+    @Test
+    fun `refresh preserves timestamp for unchanged status and updates only changed or new components`() = runTest {
+        var serverItems = listOf(
+            SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "JCI"),
+            SubassemblyDto("VALVULA", "PR26-003DC", "NO REVISADO", "https://example.com/2.jpg", "JCI"),
+        )
+        val fakeService = object : PrototypeApiService {
+            override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = serverItems
+        }
+        var currentNow = QueretaroNow("09/12/2026 12:18", "09/12 12:18:00")
+        val timeProvider = object : QueretaroTimeProvider {
+            override suspend fun getCurrentTime() = currentNow
+        }
+        val prefs = InMemoryFilterPreferences()
+
+        val viewModel = MainViewModel(
+            repository = SubassemblyRepository(fakeService, testDispatcher),
+            filterPreferences = prefs,
+            timeProvider = timeProvider,
+        )
+        advanceUntilIdle()
+        viewModel.selectYear(2026)
+        viewModel.selectMonth(viewModel.uiState.value.availableMonths.first { it.code == "DC" })
+        viewModel.selectPrototype("PR26-003DC")
+
+        // Más tarde en Querétaro: VALVULA cambia de estatus y se agrega TUBO; MANIFOLD sigue igual
+        currentNow = QueretaroNow("09/12/2026 15:40", "09/12 15:40:00")
+        serverItems = listOf(
+            SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "JCI"),
+            SubassemblyDto("VALVULA", "PR26-003DC", "VALIDADO", "https://example.com/2.jpg", "JCI"),
+            SubassemblyDto("TUBO", "PR26-003DC", "DETENIDO DIMENSIONES", "https://example.com/3.jpg", "JCI"),
+        )
+        viewModel.refresh()
+        advanceUntilIdle()
+
+        val components = viewModel.uiState.value.filteredComponents
+        assertEquals(3, components.size)
+        assertEquals("09/12/2026 12:18", components[0].entryDate) // MANIFOLD conservó su hora original
+        assertEquals("09/12/2026 15:40", components[1].entryDate) // VALVULA cambió estatus -> nueva hora
+        assertEquals("09/12/2026 15:40", components[2].entryDate) // TUBO es nuevo -> nueva hora
     }
 
     @Test

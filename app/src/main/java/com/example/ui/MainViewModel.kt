@@ -11,6 +11,8 @@ import com.example.data.SubassemblyRepository
 import com.example.data.remote.AppUpdateChecker
 import com.example.data.remote.AppUpdateInfo
 import com.example.data.remote.NoOpAppUpdateChecker
+import com.example.data.remote.QueretaroTimeProvider
+import com.example.data.remote.SystemQueretaroTimeProvider
 import com.example.data.remote.UpdateCheckResult
 import com.example.domain.MonthInfo
 import com.example.domain.SubassemblyItem
@@ -20,9 +22,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 sealed class UpdateFeedback {
     data class UpToDate(val currentVersion: String) : UpdateFeedback()
@@ -57,6 +56,7 @@ class MainViewModel(
     private val repository: SubassemblyRepository = SubassemblyRepository(),
     private val filterPreferences: FilterPreferences = InMemoryFilterPreferences(),
     private val updateChecker: AppUpdateChecker = NoOpAppUpdateChecker,
+    private val timeProvider: QueretaroTimeProvider = SystemQueretaroTimeProvider(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MainUiState(isLoading = true))
@@ -76,8 +76,26 @@ class MainViewModel(
             val cachedSnapshot = runCatching { filterPreferences.loadCachedSubassemblies() }.getOrNull()
 
             if (cachedSnapshot != null) {
+                val hasMissingTimestamps = cachedSnapshot.items.any { it.entryDate.isBlank() }
+                val resolvedItems = if (hasMissingTimestamps && cachedSnapshot.items.isNotEmpty()) {
+                    val now = resolveCurrentQueretaroTime()
+                    cachedSnapshot.items.map { item ->
+                        if (item.entryDate.isBlank()) item.copy(entryDate = now.entryStamp) else item
+                    }.also { updated ->
+                        runCatching {
+                            filterPreferences.saveCachedSubassemblies(
+                                CachedSubassembliesSnapshot(
+                                    items = updated,
+                                    lastUpdatedTime = cachedSnapshot.lastUpdatedTime,
+                                ),
+                            )
+                        }
+                    }
+                } else {
+                    cachedSnapshot.items
+                }
                 applyLoadedItems(
-                    items = cachedSnapshot.items,
+                    items = resolvedItems,
                     updatedTime = cachedSnapshot.lastUpdatedTime,
                     savedSelection = savedSelection,
                 )
@@ -102,19 +120,27 @@ class MainViewModel(
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
         repository.getSubassemblies()
-            .onSuccess { items ->
-                val timeFormat = SimpleDateFormat("dd/MM HH:mm:ss", Locale.getDefault())
-                val updatedTime = timeFormat.format(Date())
+            .onSuccess { rawItems ->
+                val now = resolveCurrentQueretaroTime()
+                val previousItems = allItems.ifEmpty {
+                    runCatching { filterPreferences.loadCachedSubassemblies()?.items }.getOrNull().orEmpty()
+                }
+                val stampedItems = applyStatusTimestamps(
+                    newItems = rawItems,
+                    previousItems = previousItems,
+                    queretaroEntryStamp = now.entryStamp,
+                )
+                val updatedTime = now.headerStamp
                 runCatching {
                     filterPreferences.saveCachedSubassemblies(
                         CachedSubassembliesSnapshot(
-                            items = items,
+                            items = stampedItems,
                             lastUpdatedTime = updatedTime,
                         ),
                     )
                 }
                 applyLoadedItems(
-                    items = items,
+                    items = stampedItems,
                     updatedTime = updatedTime,
                     savedSelection = savedSelection,
                 )
@@ -129,6 +155,42 @@ class MainViewModel(
                     )
                 }
             }
+    }
+
+    private suspend fun resolveCurrentQueretaroTime() =
+        runCatching { timeProvider.getCurrentTime() }.getOrNull()
+            ?: SystemQueretaroTimeProvider().getCurrentTime()
+
+    private fun applyStatusTimestamps(
+        newItems: List<SubassemblyItem>,
+        previousItems: List<SubassemblyItem>,
+        queretaroEntryStamp: String,
+    ): List<SubassemblyItem> {
+        val previousByKey = keyItemsWithOccurrence(previousItems).toMap()
+        return keyItemsWithOccurrence(newItems).map { (key, item) ->
+            val previous = previousByKey[key]
+            val timestamp = if (
+                previous != null &&
+                previous.status == item.status &&
+                previous.statusLabel == item.statusLabel &&
+                previous.entryDate.isNotBlank()
+            ) {
+                previous.entryDate
+            } else {
+                queretaroEntryStamp
+            }
+            item.copy(entryDate = timestamp)
+        }
+    }
+
+    private fun keyItemsWithOccurrence(items: List<SubassemblyItem>): List<Pair<String, SubassemblyItem>> {
+        val counts = mutableMapOf<String, Int>()
+        return items.map { item ->
+            val baseKey = "${item.prototypeCode.trim().uppercase()}|${item.componentName.trim().uppercase()}"
+            val occurrence = counts.getOrDefault(baseKey, 0)
+            counts[baseKey] = occurrence + 1
+            "$baseKey|$occurrence" to item
+        }
     }
 
     private fun applyLoadedItems(
@@ -413,10 +475,11 @@ class MainViewModel(
         private val repository: SubassemblyRepository = SubassemblyRepository(),
         private val filterPreferences: FilterPreferences = InMemoryFilterPreferences(),
         private val updateChecker: AppUpdateChecker = NoOpAppUpdateChecker,
+        private val timeProvider: QueretaroTimeProvider = SystemQueretaroTimeProvider(),
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return MainViewModel(repository, filterPreferences, updateChecker) as T
+            return MainViewModel(repository, filterPreferences, updateChecker, timeProvider) as T
         }
     }
 }

@@ -29,6 +29,7 @@ import com.example.config.ApiConfig
 import com.example.data.DataStoreFilterPreferences
 import com.example.data.remote.AppUpdateInfo
 import com.example.data.remote.GitHubAppUpdateChecker
+import com.example.data.remote.RemoteQueretaroTimeProvider
 import com.example.databinding.ActivityMainBinding
 import com.example.databinding.DialogImagePreviewBinding
 import com.example.domain.MonthInfo
@@ -49,6 +50,7 @@ class MainActivity : AppCompatActivity() {
         viewModelFactoryOverride ?: MainViewModel.Factory(
             filterPreferences = DataStoreFilterPreferences(applicationContext),
             updateChecker = GitHubAppUpdateChecker(),
+            timeProvider = RemoteQueretaroTimeProvider(),
         )
     }
     private lateinit var adapter: SubassemblyAdapter

@@ -27,7 +27,6 @@ class SubassemblyRepository(
                 val (status, statusLabel) = PrototypeParser.parseStatus(dto.estatus)
                 val normalizedImageUrl = normalizeImageUrl(dto.imagen)
                 val clienteName = dto.resolvedCliente().ifEmpty { "SIN CLIENTE" }
-                val entryDate = PrototypeParser.parseEntryDate(dto.resolvedFecha())
 
                 SubassemblyItem(
                     id = "${parsed.prototypeCode}_${rawComponent}_$index",
@@ -39,7 +38,7 @@ class SubassemblyRepository(
                     statusLabel = statusLabel,
                     imageUrl = normalizedImageUrl,
                     cliente = clienteName,
-                    entryDate = entryDate,
+                    entryDate = "",
                 )
             }
         }

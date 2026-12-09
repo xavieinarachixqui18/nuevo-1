@@ -15,6 +15,10 @@ object ApiConfig {
     const val CONNECT_TIMEOUT_SECONDS: Long = 30L
     const val READ_TIMEOUT_SECONDS: Long = 30L
 
+    const val QUERETARO_TIMEZONE_ID: String = "America/Mexico_City"
+    const val QUERETARO_TIME_API_URL: String =
+        "https://timeapi.io/api/time/current/zone?timeZone=America/Mexico_City"
+
     val githubRepository: String
         get() = BuildConfig.GITHUB_REPOSITORY
 

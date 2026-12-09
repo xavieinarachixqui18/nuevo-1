@@ -1,6 +1,9 @@
 // URL de la API centralizada (igual que ApiConfig.kt en Android)
 const API_URL =
   "https://script.google.com/macros/s/AKfycbz7esFGdmdXYuX2IlCacg7lCxVwHKkVHQQdMtIFj61VLfVz7W0FZIRC_bgDAdMHwmx7/exec";
+const QUERETARO_TIMEZONE = "America/Mexico_City";
+const QUERETARO_TIME_API_URL =
+  "https://timeapi.io/api/time/current/zone?timeZone=America/Mexico_City";
 
 const STORAGE_KEY = "status_prototipos_prefs_v1";
 const CACHE_KEY = "status_prototipos_cache_v1";
@@ -70,68 +73,102 @@ function parseStatus(rawStatus) {
   return { status: "OTRO", label: rawUpper };
 }
 
-const ENGLISH_MONTH_NUMBERS = {
-  JAN: 1, FEB: 2, MAR: 3, APR: 4,
-  MAY: 5, JUN: 6, JUL: 7, AUG: 8,
-  SEP: 9, OCT: 10, NOV: 11, DEC: 12,
-};
-
-function parseEntryDate(rawDate) {
-  const trimmed = String(rawDate || "").trim();
-  if (!trimmed) return "";
-
-  const pad2 = (n) => String(n).padStart(2, "0");
-
-  const ymd = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})(?:[T\s].*)?$/.exec(trimmed);
-  if (ymd) {
-    const year = Number.parseInt(ymd[1], 10);
-    const month = Number.parseInt(ymd[2], 10);
-    const day = Number.parseInt(ymd[3], 10);
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      return `${pad2(day)}/${pad2(month)}/${year}`;
-    }
+function formatSystemQueretaroTime(date = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: QUERETARO_TIMEZONE,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).formatToParts(date);
+    const getPart = (type) => parts.find((p) => p.type === type)?.value || "00";
+    const day = getPart("day");
+    const month = getPart("month");
+    const year = getPart("year");
+    const hour = getPart("hour") === "24" ? "00" : getPart("hour");
+    const minute = getPart("minute");
+    const second = getPart("second");
+    return {
+      entryStamp: `${day}/${month}/${year} ${hour}:${minute}`,
+      headerStamp: `${day}/${month} ${hour}:${minute}:${second}`,
+    };
+  } catch {
+    const pad = (n) => String(n).padStart(2, "0");
+    return {
+      entryStamp: `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`,
+      headerStamp: `${pad(date.getDate())}/${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`,
+    };
   }
-
-  const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?:\s.*)?$/.exec(trimmed);
-  if (dmy) {
-    const day = Number.parseInt(dmy[1], 10);
-    const month = Number.parseInt(dmy[2], 10);
-    const rawYear = Number.parseInt(dmy[3], 10);
-    const year = rawYear < 100 ? 2000 + rawYear : rawYear;
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      return `${pad2(day)}/${pad2(month)}/${year}`;
-    }
-  }
-
-  const jsDate = /^[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})\b.*$/.exec(trimmed);
-  if (jsDate) {
-    const month = ENGLISH_MONTH_NUMBERS[jsDate[1].toUpperCase()];
-    const day = Number.parseInt(jsDate[2], 10);
-    const year = Number.parseInt(jsDate[3], 10);
-    if (month && day >= 1 && day <= 31) {
-      return `${pad2(day)}/${pad2(month)}/${year}`;
-    }
-  }
-
-  return trimmed;
 }
 
-function resolveDtoEntryDate(dto) {
-  const candidates = [
-    dto.fecha,
-    dto.Fecha,
-    dto.FECHA,
-    dto.fecha_ingreso,
-    dto.fechaIngreso,
-    dto.FECHA_INGRESO,
-    dto.fecha_registro,
-    dto.fechaRegistro,
-    dto.date,
-    dto.timestamp,
-    dto.Timestamp,
-  ];
-  const raw = candidates.find((val) => val != null && String(val).trim() !== "");
-  return parseEntryDate(raw);
+async function fetchQueretaroTime() {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 4000);
+  try {
+    const res = await fetch(QUERETARO_TIME_API_URL, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!res.ok) return formatSystemQueretaroTime();
+    const dto = await res.json();
+    const year = Number(dto.year);
+    const month = Number(dto.month);
+    const day = Number(dto.day);
+    const hour = Number(dto.hour);
+    const minute = Number(dto.minute);
+    const seconds = Number(dto.seconds ?? 0);
+    if (
+      !Number.isFinite(year) || year < 2020 ||
+      !Number.isFinite(month) || month < 1 || month > 12 ||
+      !Number.isFinite(day) || day < 1 || day > 31 ||
+      !Number.isFinite(hour) || hour < 0 || hour > 23 ||
+      !Number.isFinite(minute) || minute < 0 || minute > 59
+    ) {
+      return formatSystemQueretaroTime();
+    }
+    const pad = (n) => String(n).padStart(2, "0");
+    return {
+      entryStamp: `${pad(day)}/${pad(month)}/${year} ${pad(hour)}:${pad(minute)}`,
+      headerStamp: `${pad(day)}/${pad(month)} ${pad(hour)}:${pad(minute)}:${pad(Math.max(0, Math.min(59, seconds)))}`,
+    };
+  } catch {
+    return formatSystemQueretaroTime();
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+function keyItemsWithOccurrence(items) {
+  const counts = new Map();
+  return items.map((item) => {
+    const baseKey = `${String(item.prototypeCode || "").trim().toUpperCase()}|${String(item.componentName || "").trim().toUpperCase()}`;
+    const idx = counts.get(baseKey) || 0;
+    counts.set(baseKey, idx + 1);
+    return [`${baseKey}|${idx}`, item];
+  });
+}
+
+function applyStatusTimestamps(newItems, previousItems, queretaroEntryStamp) {
+  const previousMap = new Map(keyItemsWithOccurrence(previousItems || []));
+  return keyItemsWithOccurrence(newItems).map(([key, item]) => {
+    const prev = previousMap.get(key);
+    const preserved =
+      prev &&
+      prev.status === item.status &&
+      prev.statusLabel === item.statusLabel &&
+      prev.entryDate
+        ? prev.entryDate
+        : queretaroEntryStamp;
+    return {
+      ...item,
+      entryDate: preserved,
+    };
+  });
 }
 
 function buildImageCandidates(rawUrl) {
@@ -212,7 +249,7 @@ function loadCachedData() {
         ...item,
         status: finalStatus,
         statusLabel: finalLabel,
-        entryDate: parseEntryDate(item.entryDate),
+        entryDate: typeof item.entryDate === "string" ? item.entryDate.trim() : "",
         imageCandidates: buildImageCandidates(item.rawImageUrl),
       };
     });
@@ -252,8 +289,7 @@ function saveCachedData(items, lastUpdatedTime) {
 }
 
 function formatTimestamp(date) {
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  return formatSystemQueretaroTime(date).headerStamp;
 }
 
 // Estado de la aplicación
@@ -760,15 +796,19 @@ async function fetchData() {
         status: statusInfo.status,
         statusLabel: statusInfo.label,
         cliente: rawCliente || "SIN CLIENTE",
-        entryDate: resolveDtoEntryDate(dto),
+        entryDate: "",
         rawImageUrl: String(dto.imagen || "").trim(),
         imageCandidates: buildImageCandidates(dto.imagen),
       });
     });
 
-    const updatedTime = formatTimestamp(new Date());
-    saveCachedData(items, updatedTime);
-    applyLoadedItems(items, updatedTime, saved);
+    const queretaroNow = await fetchQueretaroTime();
+    const previousItems =
+      state.allItems.length > 0 ? state.allItems : loadCachedData()?.items || [];
+    const stampedItems = applyStatusTimestamps(items, previousItems, queretaroNow.entryStamp);
+    const updatedTime = queretaroNow.headerStamp;
+    saveCachedData(stampedItems, updatedTime);
+    applyLoadedItems(stampedItems, updatedTime, saved);
     render();
   } catch (err) {
     state.isLoading = false;
@@ -947,6 +987,16 @@ function init() {
     applyLoadedItems(cached.items, cached.lastUpdatedTime, prefs);
     render();
     syncAudioPlayback();
+    if (cached.items.some((item) => !item.entryDate)) {
+      fetchQueretaroTime().then((now) => {
+        const filled = cached.items.map((item) =>
+          item.entryDate ? item : { ...item, entryDate: now.entryStamp }
+        );
+        saveCachedData(filled, cached.lastUpdatedTime);
+        applyLoadedItems(filled, cached.lastUpdatedTime, prefs);
+        render();
+      });
+    }
   } else {
     render();
     syncAudioPlayback();

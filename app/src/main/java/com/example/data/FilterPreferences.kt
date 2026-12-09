@@ -187,7 +187,7 @@ class DataStoreFilterPreferences(
                 statusLabel = finalLabel,
                 imageUrl = record.imageUrl,
                 cliente = record.cliente,
-                entryDate = PrototypeParser.parseEntryDate(record.entryDate),
+                entryDate = record.entryDate.trim(),
             )
         }
         return CachedSubassembliesSnapshot(

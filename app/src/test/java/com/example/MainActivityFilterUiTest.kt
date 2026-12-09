@@ -4,6 +4,8 @@ import android.widget.AutoCompleteTextView
 import androidx.recyclerview.widget.RecyclerView
 import com.example.data.SubassemblyRepository
 import com.example.data.remote.PrototypeApiService
+import com.example.data.remote.QueretaroNow
+import com.example.data.remote.QueretaroTimeProvider
 import com.example.data.remote.SubassemblyDto
 import com.example.ui.MainViewModel
 import com.google.android.material.textfield.TextInputLayout
@@ -37,15 +39,19 @@ class MainActivityFilterUiTest {
         Dispatchers.setMain(testDispatcher)
         val fakeService = object : PrototypeApiService {
             override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
-                SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "MABE", fecha = "09/12/2026"),
+                SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "MABE"),
                 SubassemblyDto("VALVULA", "PR26-003DC", "DETENIDO", "https://example.com/2.jpg", "MABE"),
-                SubassemblyDto("COMPRESOR", "PR26-003DC", "VALIDADO", "https://example.com/5.jpg", "WHIRLPOOL", fecha = "2026-12-08"),
+                SubassemblyDto("COMPRESOR", "PR26-003DC", "VALIDADO", "https://example.com/5.jpg", "WHIRLPOOL"),
                 SubassemblyDto("SENSOR", "PR26-001NV", "NO REVISADO", "https://example.com/3.jpg", "LG"),
                 SubassemblyDto("BOMBA", "PR25-002EN", "VALIDADO", "https://example.com/4.jpg", "MABE"),
             )
         }
+        val fakeTimeProvider = object : QueretaroTimeProvider {
+            override suspend fun getCurrentTime() = QueretaroNow("09/12/2026 12:18", "09/12 12:18:00")
+        }
         MainActivity.viewModelFactoryOverride = MainViewModel.Factory(
-            SubassemblyRepository(fakeService, testDispatcher),
+            repository = SubassemblyRepository(fakeService, testDispatcher),
+            timeProvider = fakeTimeProvider,
         )
     }
 
@@ -143,8 +149,9 @@ class MainActivityFilterUiTest {
             ?.itemView
             ?.findViewById<android.widget.TextView>(R.id.tvEntryDate)
         assertEquals(android.view.View.VISIBLE, firstRowDate?.visibility)
-        assertEquals("09/12/2026", firstRowDate?.text?.toString())
-        assertEquals(android.view.View.GONE, secondRowDate?.visibility)
+        assertEquals("09/12/2026 12:18", firstRowDate?.text?.toString())
+        assertEquals(android.view.View.VISIBLE, secondRowDate?.visibility)
+        assertEquals("09/12/2026 12:18", secondRowDate?.text?.toString())
 
         // 4. Cambiar Mes a Noviembre -> reinicia Prototipo y Cliente
         val novPos = (0 until dropdownMonth.adapter.count)
