@@ -581,6 +581,13 @@ function renderComponentsList(components) {
     badgeText.textContent = item.statusLabel;
     badge.appendChild(badgeText);
 
+    if (item.status === "ACTUALIZACION_INGENIERIA") {
+      strip.style.backgroundColor = "#EAB308";
+      badge.style.backgroundColor = "#FDE047";
+      badge.style.color = "#713F12";
+      badge.style.borderColor = "#CA8A04";
+    }
+
     info.appendChild(name);
     info.appendChild(badge);
 
@@ -891,22 +898,38 @@ function init() {
 
 init();
 
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js')
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    let hasReloadedForSw = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!hasReloadedForSw) {
+        hasReloadedForSw = true;
+        window.location.reload();
+      }
+    });
+
+    navigator.serviceWorker
+      .register("sw.js", { updateViaCache: "none" })
       .then((reg) => {
+        reg.update().catch(() => {});
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden) {
+            reg.update().catch(() => {});
+          }
+        });
         reg.onupdatefound = () => {
           const installing = reg.installing;
           if (installing) {
             installing.onstatechange = () => {
-              if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+              if (installing.state === "installed" && navigator.serviceWorker.controller && !hasReloadedForSw) {
+                hasReloadedForSw = true;
                 window.location.reload();
               }
             };
           }
         };
       })
-      .catch((err) => console.log('SW registration error:', err));
+      .catch((err) => console.log("SW registration error:", err));
   });
 }
 
