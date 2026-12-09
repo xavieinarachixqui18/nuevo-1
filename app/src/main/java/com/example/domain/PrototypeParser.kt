@@ -20,7 +20,6 @@ enum class ValidationStatus {
     VALIDADO,
     NO_REVISADO,
     DETENIDO,
-    DETENIDO_PLANO,
     OTRO,
 }
 
@@ -95,11 +94,6 @@ object PrototypeParser {
             "VALIDADO" -> ValidationStatus.VALIDADO to "VALIDADO"
             "NO REVISADO" -> ValidationStatus.NO_REVISADO to "NO REVISADO"
             "DETENIDO", "DETENIDO DIMENSIONES" -> ValidationStatus.DETENIDO to "DETENIDO DIMENSIONES"
-            "DETENIDO SE ACTUALIZO PLANO",
-            "DETENIDO SE AFTUALIZO PLANO",
-            "DETENIDO ACTUALIZO PLANO",
-            "DETENIDO ACTUALIZACION PLANO" ->
-                ValidationStatus.DETENIDO_PLANO to "DETENIDO SE ACTUALIZÓ PLANO"
             else -> ValidationStatus.OTRO to rawUpper
         }
     }

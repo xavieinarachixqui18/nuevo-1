@@ -70,14 +70,6 @@ function parseStatus(rawStatus) {
   if (normalized === "DETENIDO" || normalized === "DETENIDO DIMENSIONES") {
     return { status: "DETENIDO", label: "DETENIDO DIMENSIONES" };
   }
-  if (
-    normalized === "DETENIDO SE ACTUALIZO PLANO" ||
-    normalized === "DETENIDO SE AFTUALIZO PLANO" ||
-    normalized === "DETENIDO ACTUALIZO PLANO" ||
-    normalized === "DETENIDO ACTUALIZACION PLANO"
-  ) {
-    return { status: "DETENIDO_PLANO", label: "DETENIDO SE ACTUALIZÓ PLANO" };
-  }
   return { status: "OTRO", label: rawUpper };
 }
 
@@ -252,8 +244,6 @@ function loadCachedData() {
           ? reparsed.label
           : finalStatus === "DETENIDO"
           ? "DETENIDO DIMENSIONES"
-          : finalStatus === "DETENIDO_PLANO"
-          ? "DETENIDO SE ACTUALIZÓ PLANO"
           : item.statusLabel;
       return {
         ...item,
@@ -345,7 +335,6 @@ const dom = {
   countValidado: document.getElementById("countValidado"),
   countNoRevisado: document.getElementById("countNoRevisado"),
   countDetenido: document.getElementById("countDetenido"),
-  countDetenidoPlano: document.getElementById("countDetenidoPlano"),
 
   componentsList: document.getElementById("componentsList"),
   emptyStateCard: document.getElementById("emptyStateCard"),
@@ -494,12 +483,6 @@ function statusMeta(status) {
         "M15.73 3H8.27L3 8.27v7.46L8.27 21h7.46L21 15.73V8.27L15.73 3zM16 14.59L14.59 16 12 13.41 9.41 16 8 14.59 10.59 12 8 9.41 9.41 8 12 10.59 14.59 8 16 9.41 13.41 12 16 14.59z",
     };
   }
-  if (status === "DETENIDO_PLANO") {
-    return {
-      cls: "status-detenido-plano",
-      iconPath: "M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z",
-    };
-  }
   return {
     cls: "status-other",
     iconPath:
@@ -621,16 +604,14 @@ function render() {
     const vCount = components.filter((c) => c.status === "VALIDADO").length;
     const nrCount = components.filter((c) => c.status === "NO_REVISADO").length;
     const dCount = components.filter((c) => c.status === "DETENIDO").length;
-    const dpCount = components.filter((c) => c.status === "DETENIDO_PLANO").length;
     const label = components.length === 1 ? "1 componente" : `${components.length} componentes`;
     dom.summaryTitle.textContent = `${state.selectedPrototype} • ${label}`;
     dom.countValidado.textContent = `${vCount} V`;
     dom.countNoRevisado.textContent = `${nrCount} NR`;
     dom.countDetenido.textContent = `${dCount} D`;
-    dom.countDetenidoPlano.textContent = `${dpCount} DP`;
-    dom.countDetenidoPlano.classList.toggle("is-active", dpCount > 0);
+    dom.countDetenido.classList.toggle("is-active", dCount > 0);
   } else {
-    dom.countDetenidoPlano.classList.remove("is-active");
+    dom.countDetenido.classList.remove("is-active");
   }
 
   const showErrorFull = Boolean(state.errorMessage && state.allItems.length === 0 && !state.isLoading);

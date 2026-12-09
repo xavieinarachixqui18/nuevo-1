@@ -171,7 +171,6 @@ class DataStoreFilterPreferences(
             val finalLabel = when {
                 reparsedStatus != ValidationStatus.OTRO -> reparsedLabel
                 finalStatus == ValidationStatus.DETENIDO -> "DETENIDO DIMENSIONES"
-                finalStatus == ValidationStatus.DETENIDO_PLANO -> "DETENIDO SE ACTUALIZÓ PLANO"
                 else -> record.statusLabel
             }
             SubassemblyItem(

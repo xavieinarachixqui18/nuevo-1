@@ -48,25 +48,15 @@
     <color name="status_no_revisado_text">#2563EB</color>
     <color name="status_no_revisado_border">#93C5FD</color>
 
-    <!-- DETENIDO DIMENSIONES = Rojo -->
+    <!-- DETENIDO DIMENSIONES = Rojo (palpita a Amarillo y regresa a Rojo) -->
     <color name="status_detenido_main">#DC2626</color>
     <color name="status_detenido_bg">#FEE2E2</color>
     <color name="status_detenido_text">#DC2626</color>
     <color name="status_detenido_border">#FCA5A5</color>
-
-    <!-- DETENIDO SE ACTUALIZÓ PLANO = Amarillo / Rojo alternando constantemente -->
-    <color name="status_detenido_plano_main">#EAB308</color>
-    <color name="status_detenido_plano_bg">#FEF08A</color>
-    <color name="status_detenido_plano_text">#92400E</color>
-    <color name="status_detenido_plano_border">#FACC15</color>
-    <color name="status_detenido_plano_yellow_main">#EAB308</color>
-    <color name="status_detenido_plano_yellow_bg">#FEF08A</color>
-    <color name="status_detenido_plano_yellow_text">#92400E</color>
-    <color name="status_detenido_plano_yellow_border">#FACC15</color>
-    <color name="status_detenido_plano_red_main">#DC2626</color>
-    <color name="status_detenido_plano_red_bg">#FECACA</color>
-    <color name="status_detenido_plano_red_text">#B91C1C</color>
-    <color name="status_detenido_plano_red_border">#F87171</color>
+    <color name="status_detenido_pulse_yellow_main">#EAB308</color>
+    <color name="status_detenido_pulse_yellow_bg">#FEF08A</color>
+    <color name="status_detenido_pulse_yellow_text">#92400E</color>
+    <color name="status_detenido_pulse_yellow_border">#FACC15</color>
 
     <!-- App Update Notification Banner -->
     <color name="update_banner_bg">#FDE047</color>

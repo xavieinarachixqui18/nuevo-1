@@ -6,7 +6,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -37,16 +37,16 @@ class SubassemblyAdapter(
 
     override fun onViewAttachedToWindow(holder: SubassemblyViewHolder) {
         super.onViewAttachedToWindow(holder)
-        holder.startBlinkIfNeeded()
+        holder.startHeartbeatIfNeeded()
     }
 
     override fun onViewDetachedFromWindow(holder: SubassemblyViewHolder) {
-        holder.stopBlink()
+        holder.stopHeartbeat()
         super.onViewDetachedFromWindow(holder)
     }
 
     override fun onViewRecycled(holder: SubassemblyViewHolder) {
-        holder.stopBlink()
+        holder.stopHeartbeat()
         super.onViewRecycled(holder)
     }
 
@@ -56,11 +56,11 @@ class SubassemblyAdapter(
     ) : RecyclerView.ViewHolder(binding.root) {
 
         private var boundStatus: ValidationStatus? = null
-        private var blinkAnimator: ValueAnimator? = null
+        private var heartbeatAnimator: ValueAnimator? = null
         private var currentPillDrawable: GradientDrawable? = null
 
         fun bind(item: SubassemblyItem) {
-            stopBlink()
+            stopHeartbeat()
             boundStatus = item.status
             val context = binding.root.context
 
@@ -93,8 +93,7 @@ class SubassemblyAdapter(
             }
 
             // Aplicación de colores por estatus:
-            // VALIDADO=Verde, NO REVISADO=Azul, DETENIDO DIMENSIONES=Rojo,
-            // DETENIDO SE ACTUALIZÓ PLANO=Amarillo/Rojo alternando constantemente
+            // VALIDADO=Verde, NO REVISADO=Azul, DETENIDO=Rojo con palpitación hacia Amarillo
             val style = when (item.status) {
                 ValidationStatus.VALIDADO -> StatusStyle(
                     R.color.status_validado_main,
@@ -120,14 +119,6 @@ class SubassemblyAdapter(
                     R.drawable.ic_error_stop,
                 )
 
-                ValidationStatus.DETENIDO_PLANO -> StatusStyle(
-                    R.color.status_detenido_plano_yellow_main,
-                    R.color.status_detenido_plano_yellow_bg,
-                    R.color.status_detenido_plano_yellow_text,
-                    R.color.status_detenido_plano_yellow_border,
-                    R.drawable.ic_plan_update,
-                )
-
                 ValidationStatus.OTRO -> StatusStyle(
                     R.color.status_other_main,
                     R.color.status_other_bg,
@@ -141,11 +132,7 @@ class SubassemblyAdapter(
             binding.viewStatusStrip.setBackgroundColor(mainColor)
             binding.tvStatusLabel.setTextColor(ContextCompat.getColor(context, style.textColorRes))
             binding.ivStatusIcon.setImageResource(style.iconRes)
-            if (item.status == ValidationStatus.DETENIDO_PLANO) {
-                binding.ivStatusIcon.setColorFilter(mainColor)
-            } else {
-                binding.ivStatusIcon.clearColorFilter()
-            }
+            binding.ivStatusIcon.clearColorFilter()
 
             val density = context.resources.displayMetrics.density
             val strokePx = (1f * density).toInt().coerceAtLeast(1)
@@ -157,58 +144,67 @@ class SubassemblyAdapter(
             }
             currentPillDrawable = pillDrawable
             binding.layoutStatusBadge.background = pillDrawable
+            binding.layoutStatusBadge.scaleX = 1f
+            binding.layoutStatusBadge.scaleY = 1f
 
-            startBlinkIfNeeded()
+            startHeartbeatIfNeeded()
 
             binding.root.setOnClickListener {
                 onItemClick(item)
             }
         }
 
-        fun startBlinkIfNeeded() {
-            if (boundStatus != ValidationStatus.DETENIDO_PLANO) return
-            if (blinkAnimator?.isRunning == true) return
+        fun startHeartbeatIfNeeded() {
+            if (boundStatus != ValidationStatus.DETENIDO) return
+            if (heartbeatAnimator?.isRunning == true) return
             val pillDrawable = currentPillDrawable ?: return
             val context = binding.root.context
             val density = context.resources.displayMetrics.density
             val strokePx = (1f * density).toInt().coerceAtLeast(1)
 
-            val yellowMain = ContextCompat.getColor(context, R.color.status_detenido_plano_yellow_main)
-            val yellowBg = ContextCompat.getColor(context, R.color.status_detenido_plano_yellow_bg)
-            val yellowText = ContextCompat.getColor(context, R.color.status_detenido_plano_yellow_text)
-            val yellowBorder = ContextCompat.getColor(context, R.color.status_detenido_plano_yellow_border)
+            val redMain = ContextCompat.getColor(context, R.color.status_detenido_main)
+            val redBg = ContextCompat.getColor(context, R.color.status_detenido_bg)
+            val redText = ContextCompat.getColor(context, R.color.status_detenido_text)
+            val redBorder = ContextCompat.getColor(context, R.color.status_detenido_border)
 
-            val redMain = ContextCompat.getColor(context, R.color.status_detenido_plano_red_main)
-            val redBg = ContextCompat.getColor(context, R.color.status_detenido_plano_red_bg)
-            val redText = ContextCompat.getColor(context, R.color.status_detenido_plano_red_text)
-            val redBorder = ContextCompat.getColor(context, R.color.status_detenido_plano_red_border)
+            val yellowMain = ContextCompat.getColor(context, R.color.status_detenido_pulse_yellow_main)
+            val yellowBg = ContextCompat.getColor(context, R.color.status_detenido_pulse_yellow_bg)
+            val yellowText = ContextCompat.getColor(context, R.color.status_detenido_pulse_yellow_text)
+            val yellowBorder = ContextCompat.getColor(context, R.color.status_detenido_pulse_yellow_border)
 
             val evaluator = ArgbEvaluator()
-            blinkAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 700L
+            heartbeatAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 1200L
                 repeatCount = ValueAnimator.INFINITE
-                repeatMode = ValueAnimator.REVERSE
-                interpolator = AccelerateDecelerateInterpolator()
+                repeatMode = ValueAnimator.RESTART
+                interpolator = LinearInterpolator()
                 addUpdateListener { animator ->
-                    val fraction = animator.animatedValue as Float
-                    val mainColor = evaluator.evaluate(fraction, yellowMain, redMain) as Int
-                    val bgColor = evaluator.evaluate(fraction, yellowBg, redBg) as Int
-                    val textColor = evaluator.evaluate(fraction, yellowText, redText) as Int
-                    val borderColor = evaluator.evaluate(fraction, yellowBorder, redBorder) as Int
+                    val phase = animator.animatedValue as Float
+                    val (colorFraction, scale) = evaluateHeartbeat(phase)
+
+                    val mainColor = evaluator.evaluate(colorFraction, redMain, yellowMain) as Int
+                    val bgColor = evaluator.evaluate(colorFraction, redBg, yellowBg) as Int
+                    val textColor = evaluator.evaluate(colorFraction, redText, yellowText) as Int
+                    val borderColor = evaluator.evaluate(colorFraction, redBorder, yellowBorder) as Int
 
                     binding.viewStatusStrip.setBackgroundColor(mainColor)
                     binding.ivStatusIcon.setColorFilter(mainColor)
                     binding.tvStatusLabel.setTextColor(textColor)
                     pillDrawable.setColor(bgColor)
                     pillDrawable.setStroke(strokePx, borderColor)
+                    binding.layoutStatusBadge.scaleX = scale
+                    binding.layoutStatusBadge.scaleY = scale
                 }
                 start()
             }
         }
 
-        fun stopBlink() {
-            blinkAnimator?.cancel()
-            blinkAnimator = null
+        fun stopHeartbeat() {
+            heartbeatAnimator?.cancel()
+            heartbeatAnimator = null
+            binding.layoutStatusBadge.scaleX = 1f
+            binding.layoutStatusBadge.scaleY = 1f
+            binding.ivStatusIcon.clearColorFilter()
         }
     }
 
@@ -227,6 +223,40 @@ class SubassemblyAdapter(
 
         override fun areContentsTheSame(oldItem: SubassemblyItem, newItem: SubassemblyItem): Boolean {
             return oldItem == newItem
+        }
+    }
+
+    companion object {
+        fun evaluateHeartbeat(phase: Float): Pair<Float, Float> {
+            val p = phase.coerceIn(0f, 1f)
+            return when {
+                p < 0.15f -> {
+                    val s = smoothStep(p / 0.15f)
+                    s to (1f + 0.09f * s)
+                }
+
+                p < 0.30f -> {
+                    val s = smoothStep((p - 0.15f) / 0.15f)
+                    (1f - 0.70f * s) to (1.09f - 0.075f * s)
+                }
+
+                p < 0.44f -> {
+                    val s = smoothStep((p - 0.30f) / 0.14f)
+                    (0.30f + 0.65f * s) to (1.015f + 0.06f * s)
+                }
+
+                p < 0.68f -> {
+                    val s = smoothStep((p - 0.44f) / 0.24f)
+                    (0.95f * (1f - s)) to (1.075f - 0.075f * s)
+                }
+
+                else -> 0f to 1f
+            }
+        }
+
+        private fun smoothStep(t: Float): Float {
+            val clamped = t.coerceIn(0f, 1f)
+            return clamped * clamped * (3f - 2f * clamped)
         }
     }
 }

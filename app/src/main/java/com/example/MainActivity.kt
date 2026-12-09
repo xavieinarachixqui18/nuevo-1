@@ -12,7 +12,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.Window
-import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.annotation.VisibleForTesting
@@ -59,8 +59,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var adapter: SubassemblyAdapter
     private lateinit var musicPlayer: ChristmasMusicPlayer
     private var updateDialog: AlertDialog? = null
-    private var detenidoPlanoPillAnimator: ValueAnimator? = null
-    private var detenidoPlanoPillDrawable: GradientDrawable? = null
+    private var detenidoPillAnimator: ValueAnimator? = null
+    private var detenidoPillDrawable: GradientDrawable? = null
 
     private var renderedYears: List<Int> = emptyList()
     private var renderedMonths: List<MonthInfo> = emptyList()
@@ -100,13 +100,13 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() {
         binding.snowHeaderOverlay.pauseAnimation()
         binding.snowHorseOverlay.pauseAnimation()
-        stopDetenidoPlanoPillAnimation()
+        stopDetenidoPillAnimation()
         musicPlayer.onStop()
         super.onStop()
     }
 
     override fun onDestroy() {
-        stopDetenidoPlanoPillAnimation()
+        stopDetenidoPillAnimation()
         updateDialog?.dismiss()
         updateDialog = null
         musicPlayer.release()
@@ -225,15 +225,10 @@ class MainActivity : AppCompatActivity() {
             R.color.status_no_revisado_bg,
             R.color.status_no_revisado_border,
         )
-        tintSummaryPill(
+        detenidoPillDrawable = tintSummaryPill(
             binding.tvCountDetenido,
             R.color.status_detenido_bg,
             R.color.status_detenido_border,
-        )
-        detenidoPlanoPillDrawable = tintSummaryPill(
-            binding.tvCountDetenidoPlano,
-            R.color.status_detenido_plano_yellow_bg,
-            R.color.status_detenido_plano_yellow_border,
         )
     }
 
@@ -250,55 +245,60 @@ class MainActivity : AppCompatActivity() {
         return drawable
     }
 
-    private fun updateDetenidoPlanoPillAnimation(active: Boolean) {
+    private fun updateDetenidoPillAnimation(active: Boolean) {
         if (!active) {
-            stopDetenidoPlanoPillAnimation()
+            stopDetenidoPillAnimation()
             val density = resources.displayMetrics.density
             val strokePx = (1f * density).toInt().coerceAtLeast(1)
-            detenidoPlanoPillDrawable?.apply {
-                setColor(ContextCompat.getColor(this@MainActivity, R.color.status_detenido_plano_yellow_bg))
-                setStroke(strokePx, ContextCompat.getColor(this@MainActivity, R.color.status_detenido_plano_yellow_border))
+            detenidoPillDrawable?.apply {
+                setColor(ContextCompat.getColor(this@MainActivity, R.color.status_detenido_bg))
+                setStroke(strokePx, ContextCompat.getColor(this@MainActivity, R.color.status_detenido_border))
             }
-            binding.tvCountDetenidoPlano.setTextColor(
-                ContextCompat.getColor(this, R.color.status_detenido_plano_yellow_text),
+            binding.tvCountDetenido.setTextColor(
+                ContextCompat.getColor(this, R.color.status_detenido_text),
             )
             return
         }
 
-        if (detenidoPlanoPillAnimator?.isRunning == true) return
-        val drawable = detenidoPlanoPillDrawable ?: return
+        if (detenidoPillAnimator?.isRunning == true) return
+        val drawable = detenidoPillDrawable ?: return
         val density = resources.displayMetrics.density
         val strokePx = (1f * density).toInt().coerceAtLeast(1)
 
-        val yellowBg = ContextCompat.getColor(this, R.color.status_detenido_plano_yellow_bg)
-        val yellowText = ContextCompat.getColor(this, R.color.status_detenido_plano_yellow_text)
-        val yellowBorder = ContextCompat.getColor(this, R.color.status_detenido_plano_yellow_border)
-        val redBg = ContextCompat.getColor(this, R.color.status_detenido_plano_red_bg)
-        val redText = ContextCompat.getColor(this, R.color.status_detenido_plano_red_text)
-        val redBorder = ContextCompat.getColor(this, R.color.status_detenido_plano_red_border)
+        val redBg = ContextCompat.getColor(this, R.color.status_detenido_bg)
+        val redText = ContextCompat.getColor(this, R.color.status_detenido_text)
+        val redBorder = ContextCompat.getColor(this, R.color.status_detenido_border)
+        val yellowBg = ContextCompat.getColor(this, R.color.status_detenido_pulse_yellow_bg)
+        val yellowText = ContextCompat.getColor(this, R.color.status_detenido_pulse_yellow_text)
+        val yellowBorder = ContextCompat.getColor(this, R.color.status_detenido_pulse_yellow_border)
 
         val evaluator = ArgbEvaluator()
-        detenidoPlanoPillAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 700L
+        detenidoPillAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1200L
             repeatCount = ValueAnimator.INFINITE
-            repeatMode = ValueAnimator.REVERSE
-            interpolator = AccelerateDecelerateInterpolator()
+            repeatMode = ValueAnimator.RESTART
+            interpolator = LinearInterpolator()
             addUpdateListener { animator ->
-                val fraction = animator.animatedValue as Float
-                val bgColor = evaluator.evaluate(fraction, yellowBg, redBg) as Int
-                val textColor = evaluator.evaluate(fraction, yellowText, redText) as Int
-                val borderColor = evaluator.evaluate(fraction, yellowBorder, redBorder) as Int
+                val phase = animator.animatedValue as Float
+                val (colorFraction, scale) = SubassemblyAdapter.evaluateHeartbeat(phase)
+                val bgColor = evaluator.evaluate(colorFraction, redBg, yellowBg) as Int
+                val textColor = evaluator.evaluate(colorFraction, redText, yellowText) as Int
+                val borderColor = evaluator.evaluate(colorFraction, redBorder, yellowBorder) as Int
                 drawable.setColor(bgColor)
                 drawable.setStroke(strokePx, borderColor)
-                binding.tvCountDetenidoPlano.setTextColor(textColor)
+                binding.tvCountDetenido.setTextColor(textColor)
+                binding.tvCountDetenido.scaleX = scale
+                binding.tvCountDetenido.scaleY = scale
             }
             start()
         }
     }
 
-    private fun stopDetenidoPlanoPillAnimation() {
-        detenidoPlanoPillAnimator?.cancel()
-        detenidoPlanoPillAnimator = null
+    private fun stopDetenidoPillAnimation() {
+        detenidoPillAnimator?.cancel()
+        detenidoPillAnimator = null
+        binding.tvCountDetenido.scaleX = 1f
+        binding.tvCountDetenido.scaleY = 1f
     }
 
     private fun observeUiState() {
@@ -429,10 +429,9 @@ class MainActivity : AppCompatActivity() {
             binding.tvCountValidado.text = "${state.validadoCount} V"
             binding.tvCountNoRevisado.text = "${state.noRevisadoCount} NR"
             binding.tvCountDetenido.text = "${state.detenidoCount} D"
-            binding.tvCountDetenidoPlano.text = "${state.detenidoPlanoCount} DP"
-            updateDetenidoPlanoPillAnimation(state.detenidoPlanoCount > 0 && state.filteredComponents.isNotEmpty())
+            updateDetenidoPillAnimation(state.detenidoCount > 0 && state.filteredComponents.isNotEmpty())
         } else {
-            updateDetenidoPlanoPillAnimation(false)
+            updateDetenidoPillAnimation(false)
         }
 
         // Lista vertical de componentes y estados vacíos/error

@@ -24,15 +24,10 @@
   --detenido-bg: #FEE2E2;
   --detenido-border: #FCA5A5;
 
-  --detenido-plano-yellow-main: #EAB308;
-  --detenido-plano-yellow-bg: #FEF08A;
-  --detenido-plano-yellow-text: #92400E;
-  --detenido-plano-yellow-border: #FACC15;
-
-  --detenido-plano-red-main: #DC2626;
-  --detenido-plano-red-bg: #FECACA;
-  --detenido-plano-red-text: #B91C1C;
-  --detenido-plano-red-border: #F87171;
+  --detenido-yellow-main: #EAB308;
+  --detenido-yellow-bg: #FEF08A;
+  --detenido-yellow-text: #92400E;
+  --detenido-yellow-border: #FACC15;
 
   --other-main: #64748B;
   --other-bg: #F1F5F9;
@@ -377,16 +372,18 @@ body {
 .summary-pills {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   flex-shrink: 0;
+  overflow: visible;
 }
 
 .summary-pill {
-  padding: 2px 6px;
+  padding: 2px 8px;
   border-radius: 999px;
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   border: 1px solid transparent;
+  transform-origin: center center;
 }
 
 .pill-validado {
@@ -407,14 +404,8 @@ body {
   border-color: var(--detenido-border);
 }
 
-.pill-detenido-plano {
-  color: var(--detenido-plano-yellow-text);
-  background: var(--detenido-plano-yellow-bg);
-  border-color: var(--detenido-plano-yellow-border);
-}
-
-.pill-detenido-plano.is-active {
-  animation: pulse-yellow-red-badge 0.7s ease-in-out infinite alternate;
+.pill-detenido.is-active {
+  animation: detenido-heartbeat-badge 1.2s linear infinite;
 }
 
 /* Components List */
@@ -538,48 +529,60 @@ body {
   border-color: var(--no-revisado-border);
 }
 
-.status-detenido .status-strip { background: var(--detenido-main); }
+.status-detenido .status-strip {
+  background: var(--detenido-main);
+  animation: detenido-heartbeat-accent 1.2s linear infinite;
+}
 .status-detenido .status-badge {
   color: var(--detenido-main);
   background: var(--detenido-bg);
   border-color: var(--detenido-border);
+  transform-origin: center center;
+  animation: detenido-heartbeat-badge 1.2s linear infinite;
+}
+.status-detenido .status-badge svg {
+  animation: detenido-heartbeat-icon 1.2s linear infinite;
 }
 
-.status-detenido-plano .status-strip {
-  background: var(--detenido-plano-yellow-main);
-  animation: pulse-yellow-red-strip 0.7s ease-in-out infinite alternate;
-}
-.status-detenido-plano .status-badge {
-  color: var(--detenido-plano-yellow-text);
-  background: var(--detenido-plano-yellow-bg);
-  border-color: var(--detenido-plano-yellow-border);
-  animation: pulse-yellow-red-badge 0.7s ease-in-out infinite alternate;
-}
-.status-detenido-plano .status-badge svg {
-  animation: pulse-yellow-red-icon 0.7s ease-in-out infinite alternate;
+@keyframes detenido-heartbeat-accent {
+  0%, 68%, 100% { background: var(--detenido-main); }
+  15% { background: var(--detenido-yellow-main); }
+  30% { background: #E1531E; }
+  44% { background: var(--detenido-yellow-main); }
 }
 
-@keyframes pulse-yellow-red-strip {
-  0% { background: var(--detenido-plano-yellow-main); }
-  100% { background: var(--detenido-plano-red-main); }
+@keyframes detenido-heartbeat-icon {
+  0%, 68%, 100% { color: var(--detenido-main); }
+  15% { color: var(--detenido-yellow-main); }
+  30% { color: #E1531E; }
+  44% { color: var(--detenido-yellow-main); }
 }
 
-@keyframes pulse-yellow-red-badge {
-  0% {
-    color: var(--detenido-plano-yellow-text);
-    background: var(--detenido-plano-yellow-bg);
-    border-color: var(--detenido-plano-yellow-border);
+@keyframes detenido-heartbeat-badge {
+  0%, 68%, 100% {
+    transform: scale(1);
+    color: var(--detenido-main);
+    background: var(--detenido-bg);
+    border-color: var(--detenido-border);
   }
-  100% {
-    color: var(--detenido-plano-red-text);
-    background: var(--detenido-plano-red-bg);
-    border-color: var(--detenido-plano-red-border);
+  15% {
+    transform: scale(1.09);
+    color: var(--detenido-yellow-text);
+    background: var(--detenido-yellow-bg);
+    border-color: var(--detenido-yellow-border);
   }
-}
-
-@keyframes pulse-yellow-red-icon {
-  0% { color: var(--detenido-plano-yellow-main); }
-  100% { color: var(--detenido-plano-red-main); }
+  30% {
+    transform: scale(1.015);
+    color: #C2410C;
+    background: #FED7AA;
+    border-color: #FB923C;
+  }
+  44% {
+    transform: scale(1.075);
+    color: var(--detenido-yellow-text);
+    background: var(--detenido-yellow-bg);
+    border-color: var(--detenido-yellow-border);
+  }
 }
 
 .status-other .status-strip { background: var(--other-main); }
