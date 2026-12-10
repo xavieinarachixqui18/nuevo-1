@@ -163,6 +163,19 @@ function attachHistoryKeys(items) {
 function applyStatusTimestamps(newItems, previousItems, queretaroEntryStamp) {
   const previousMap = new Map(keyItemsWithOccurrence(previousItems || []));
   return keyItemsWithOccurrence(newItems).map(([historyKey, item]) => {
+    const serverHistory = Array.isArray(item.serverHistory) ? item.serverHistory : [];
+    if (serverHistory.length > 0) {
+      const resolvedDate = item.serverEntryDate || serverHistory[0].date || queretaroEntryStamp;
+      const { serverHistory: _sh, serverEntryDate: _sd, ...cleanItem } = item;
+      return {
+        ...cleanItem,
+        historyKey,
+        entryDate: resolvedDate,
+        statusHistory: serverHistory,
+      };
+    }
+
+    const { serverHistory: _sh, serverEntryDate: _sd, ...cleanItem } = item;
     const prev = previousMap.get(historyKey);
     const prevHistory =
       prev && Array.isArray(prev.statusHistory) && prev.statusHistory.length > 0
@@ -172,26 +185,27 @@ function applyStatusTimestamps(newItems, previousItems, queretaroEntryStamp) {
         : [];
     if (
       prev &&
-      prev.status === item.status &&
-      prev.statusLabel === item.statusLabel &&
+      prev.status === cleanItem.status &&
+      prev.statusLabel === cleanItem.statusLabel &&
       prev.entryDate
     ) {
       return {
-        ...item,
+        ...cleanItem,
         historyKey,
         entryDate: prev.entryDate,
         statusHistory: prevHistory,
       };
     }
+    const resolvedDate = cleanItem.serverEntryDate || queretaroEntryStamp;
     const newEntry = {
-      status: item.status,
-      statusLabel: item.statusLabel,
-      date: queretaroEntryStamp,
+      status: cleanItem.status,
+      statusLabel: cleanItem.statusLabel,
+      date: resolvedDate,
     };
     return {
-      ...item,
+      ...cleanItem,
       historyKey,
-      entryDate: queretaroEntryStamp,
+      entryDate: resolvedDate,
       statusHistory: [newEntry, ...prevHistory],
     };
   });
@@ -902,6 +916,8 @@ function hasItemsContentChanged(prevItems, nextItems) {
   for (let i = 0; i < nextItems.length; i += 1) {
     const a = prevItems[i];
     const b = nextItems[i];
+    const aHist = Array.isArray(a.statusHistory) ? a.statusHistory : [];
+    const bHist = Array.isArray(b.statusHistory) ? b.statusHistory : [];
     if (
       a.historyKey !== b.historyKey ||
       a.status !== b.status ||
@@ -909,9 +925,18 @@ function hasItemsContentChanged(prevItems, nextItems) {
       a.cliente !== b.cliente ||
       a.rawImageUrl !== b.rawImageUrl ||
       a.entryDate !== b.entryDate ||
-      (a.statusHistory?.length || 0) !== (b.statusHistory?.length || 0)
+      aHist.length !== bHist.length
     ) {
       return true;
+    }
+    for (let j = 0; j < bHist.length; j += 1) {
+      if (
+        aHist[j].status !== bHist[j].status ||
+        aHist[j].statusLabel !== bHist[j].statusLabel ||
+        aHist[j].date !== bHist[j].date
+      ) {
+        return true;
+      }
     }
   }
   return false;
@@ -962,6 +987,24 @@ async function fetchData({ silent = false } = {}) {
 
       const statusInfo = parseStatus(dto.estatus);
       const rawCliente = String(dto.cliente ?? dto.Cliente ?? dto.CLIENTE ?? "").trim();
+      const serverHistory = Array.isArray(dto.historial)
+        ? dto.historial
+            .map((entry) => {
+              const entryDate = String(entry?.fecha ?? entry?.date ?? "").trim();
+              if (!entryDate) return null;
+              const entryStatusInfo = parseStatus(
+                entry?.estatus ?? entry?.statusLabel ?? entry?.status
+              );
+              return {
+                status: entryStatusInfo.status,
+                statusLabel: entryStatusInfo.label,
+                date: entryDate,
+              };
+            })
+            .filter(Boolean)
+        : [];
+      const serverEntryDate =
+        String(dto.fechaCambio || "").trim() || (serverHistory[0]?.date || "");
       items.push({
         id: `${parsed.prototypeCode}_${rawComp}_${index}`,
         componentName: rawComp || "SIN NOMBRE",
@@ -972,6 +1015,8 @@ async function fetchData({ silent = false } = {}) {
         statusLabel: statusInfo.label,
         cliente: rawCliente || "SIN CLIENTE",
         entryDate: "",
+        serverEntryDate,
+        serverHistory,
         rawImageUrl: String(dto.imagen || "").trim(),
         imageCandidates: buildImageCandidates(dto.imagen),
       });

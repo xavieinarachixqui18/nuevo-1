@@ -187,6 +187,13 @@ class MainViewModel(
     ): List<SubassemblyItem> {
         val previousByKey = keyItemsWithOccurrence(previousItems).toMap()
         return keyItemsWithOccurrence(newItems).map { (key, item) ->
+            if (item.statusHistory.isNotEmpty()) {
+                val resolvedDate = item.entryDate.ifBlank { item.statusHistory.first().date }
+                return@map item.copy(
+                    entryDate = resolvedDate,
+                    statusHistory = item.statusHistory,
+                )
+            }
             val previous = previousByKey[key]
             val previousHistory = previous?.statusHistory.orEmpty().ifEmpty {
                 if (previous != null && previous.entryDate.isNotBlank()) {
@@ -212,13 +219,14 @@ class MainViewModel(
                     statusHistory = previousHistory,
                 )
             } else {
+                val resolvedDate = item.entryDate.ifBlank { queretaroEntryStamp }
                 val newEntry = StatusHistoryEntry(
                     status = item.status,
                     statusLabel = item.statusLabel,
-                    date = queretaroEntryStamp,
+                    date = resolvedDate,
                 )
                 item.copy(
-                    entryDate = queretaroEntryStamp,
+                    entryDate = resolvedDate,
                     statusHistory = listOf(newEntry) + previousHistory,
                 )
             }

@@ -41,6 +41,10 @@ data class SubassemblyDto(
     val timestamp: String? = null,
     @Json(name = "Timestamp")
     val timestampCapitalized: String? = null,
+    @Json(name = "fechaCambio")
+    val fechaCambio: String? = null,
+    @Json(name = "historial")
+    val historial: List<StatusHistoryDto>? = null,
 ) {
     fun resolvedCliente(): String =
         (cliente?.takeIf { it.isNotBlank() }
@@ -51,6 +55,7 @@ data class SubassemblyDto(
 
     fun resolvedFecha(): String =
         listOf(
+            fechaCambio,
             fecha,
             fechaCapitalized,
             fechaUppercase,
@@ -66,3 +71,11 @@ data class SubassemblyDto(
             ?.trim()
             .orEmpty()
 }
+
+@JsonClass(generateAdapter = true)
+data class StatusHistoryDto(
+    @Json(name = "estatus")
+    val estatus: String? = null,
+    @Json(name = "fecha")
+    val fecha: String? = null,
+)

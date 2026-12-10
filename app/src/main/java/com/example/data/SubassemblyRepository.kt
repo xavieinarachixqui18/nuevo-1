@@ -3,6 +3,7 @@ package com.example.data
 import com.example.data.remote.PrototypeApiService
 import com.example.data.remote.RetrofitClient
 import com.example.domain.PrototypeParser
+import com.example.domain.StatusHistoryEntry
 import com.example.domain.SubassemblyItem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,18 @@ class SubassemblyRepository(
                 val (status, statusLabel) = PrototypeParser.parseStatus(dto.estatus)
                 val normalizedImageUrl = normalizeImageUrl(dto.imagen)
                 val clienteName = dto.resolvedCliente().ifEmpty { "SIN CLIENTE" }
+                val serverHistory = dto.historial.orEmpty().mapNotNull { entry ->
+                    val entryDate = entry.fecha?.trim().orEmpty()
+                    if (entryDate.isEmpty()) return@mapNotNull null
+                    val (entryStatus, entryLabel) = PrototypeParser.parseStatus(entry.estatus)
+                    StatusHistoryEntry(
+                        status = entryStatus,
+                        statusLabel = entryLabel,
+                        date = entryDate,
+                    )
+                }
+                val serverEntryDate = dto.fechaCambio?.trim().orEmpty()
+                    .ifEmpty { serverHistory.firstOrNull()?.date.orEmpty() }
 
                 SubassemblyItem(
                     id = "${parsed.prototypeCode}_${rawComponent}_$index",
@@ -38,7 +51,8 @@ class SubassemblyRepository(
                     statusLabel = statusLabel,
                     imageUrl = normalizedImageUrl,
                     cliente = clienteName,
-                    entryDate = "",
+                    entryDate = serverEntryDate,
+                    statusHistory = serverHistory,
                 )
             }
         }

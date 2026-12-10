@@ -9,6 +9,7 @@ import com.example.data.remote.PrototypeApiService
 import com.example.data.remote.QueretaroNow
 import com.example.data.remote.QueretaroTimeProvider
 import com.example.data.remote.RemoteQueretaroTimeProvider
+import com.example.data.remote.StatusHistoryDto
 import com.example.data.remote.SubassemblyDto
 import com.example.data.remote.SystemQueretaroTimeProvider
 import com.example.data.remote.TimeApiZoneDto
@@ -431,5 +432,42 @@ class PrototypeParserAndViewModelTest {
 
         viewModel.clearUpdateFeedback()
         assertNull(viewModel.uiState.value.updateFeedback)
+    }
+
+    @Test
+    fun `server-provided historial and fechaCambio override local history fallback`() = runTest {
+        val fakeService = object : PrototypeApiService {
+            override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
+                SubassemblyDto(
+                    componente = "MANIFOLD",
+                    prototipo = "PR26-003DC",
+                    estatus = "VALIDADO",
+                    imagen = "https://example.com/1.jpg",
+                    cliente = "JCI",
+                    fechaCambio = "10/12/2026 14:20",
+                    historial = listOf(
+                        StatusHistoryDto(estatus = "VALIDADO", fecha = "10/12/2026 14:20"),
+                        StatusHistoryDto(estatus = "DETENIDO", fecha = "10/12/2026 11:05"),
+                        StatusHistoryDto(estatus = "NO REVISADO", fecha = "09/12/2026 09:00"),
+                    ),
+                ),
+            )
+        }
+        val viewModel = MainViewModel(
+            repository = SubassemblyRepository(fakeService, testDispatcher),
+            filterPreferences = InMemoryFilterPreferences(),
+        )
+        advanceUntilIdle()
+        viewModel.selectYear(2026)
+        viewModel.selectMonth(viewModel.uiState.value.availableMonths.first { it.code == "DC" })
+        viewModel.selectPrototype("PR26-003DC")
+
+        val item = viewModel.uiState.value.filteredComponents.single()
+        assertEquals("10/12/2026 14:20", item.entryDate)
+        assertEquals(3, item.statusHistory.size)
+        assertEquals(ValidationStatus.VALIDADO, item.statusHistory[0].status)
+        assertEquals(ValidationStatus.DETENIDO, item.statusHistory[1].status)
+        assertEquals("DETENIDO DIMENSIONES", item.statusHistory[1].statusLabel)
+        assertEquals(ValidationStatus.NO_REVISADO, item.statusHistory[2].status)
     }
 }
