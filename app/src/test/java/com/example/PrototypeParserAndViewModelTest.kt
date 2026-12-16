@@ -489,4 +489,67 @@ class PrototypeParserAndViewModelTest {
         assertEquals("DETENIDO", item.statusHistory[1].statusLabel)
         assertEquals(ValidationStatus.NO_REVISADO, item.statusHistory[2].status)
     }
+
+    @Test
+    fun `buildMonthlyDetainedSummary returns 12 months with consecutive detained prototypes and selectPrototypeFromDetail navigates`() = runTest {
+        val fakeService = object : PrototypeApiService {
+            override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
+                SubassemblyDto("PUERTA", "PR26-010DC", "DETENIDO", "https://example.com/10.jpg", "MABE"),
+                SubassemblyDto("VALVULA", "PR26-002DC", "DETENIDO DIMENSIONES", "https://example.com/2.jpg", "MABE"),
+                SubassemblyDto("MANIFOLD", "PR26-003DC", "DETENIDO", "https://example.com/3.jpg", "JCI"),
+                SubassemblyDto("COMPRESOR", "PR26-003DC", "DETENIDO", "https://example.com/3b.jpg", "JCI"),
+                SubassemblyDto("SENSOR", "PR26-004DC", "VALIDADO", "https://example.com/4.jpg", "LG"),
+                SubassemblyDto("MOTOR", "PR26-001EN", "DETENIDO", "https://example.com/1.jpg", "LG"),
+                SubassemblyDto("BOMBA", "PR25-002EN", "DETENIDO", "https://example.com/old.jpg", "MABE"),
+            )
+        }
+        val viewModel = MainViewModel(
+            repository = SubassemblyRepository(fakeService, testDispatcher),
+            filterPreferences = InMemoryFilterPreferences(),
+        )
+        advanceUntilIdle()
+        viewModel.selectYear(2026)
+
+        val state = viewModel.uiState.value
+        assertEquals(2026, state.detailYear)
+        assertEquals(12, state.monthlyDetainedSummary.size)
+
+        val jan = state.monthlyDetainedSummary.first { it.month.code == "EN" }
+        assertEquals(listOf("PR26-001EN"), jan.detainedPrototypes.map { it.prototypeCode })
+
+        val feb = state.monthlyDetainedSummary.first { it.month.code == "FB" }
+        assertTrue(feb.detainedPrototypes.isEmpty())
+
+        val dec = state.monthlyDetainedSummary.first { it.month.code == "DC" }
+        assertEquals(
+            listOf("PR26-002DC", "PR26-003DC", "PR26-010DC"),
+            dec.detainedPrototypes.map { it.prototypeCode },
+        )
+        assertEquals(2, dec.detainedPrototypes[1].detainedCount)
+
+        viewModel.selectPrototypeFromDetail(2026, dec.month, "PR26-003DC")
+        val afterJump = viewModel.uiState.value
+        assertEquals(2026, afterJump.selectedYear)
+        assertEquals("DC", afterJump.selectedMonth?.code)
+        assertEquals("PR26-003DC", afterJump.selectedPrototype)
+        assertEquals("JCI", afterJump.selectedCliente)
+        assertEquals(2, afterJump.filteredComponents.size)
+    }
+
+    @Test
+    fun `AnimatedPotrotiposHorseView nods head intermittently, ripples mane and tail, and keeps POTROTIPOS text static`() {
+        // Durante los primeros 1.85s hace un movimiento suave de cabeza y luego descansa hasta 5.2s
+        assertTrue(kotlin.math.abs(com.example.ui.AnimatedPotrotiposHorseView.evaluateHeadAngleRad(0.35f)) > 0.01f)
+        assertEquals(0f, com.example.ui.AnimatedPotrotiposHorseView.evaluateHeadAngleRad(3.1f), 0.0001f)
+
+        // Región de cabeza, crines y cola tienen peso positivo
+        assertTrue(com.example.ui.AnimatedPotrotiposHorseView.headWeight(0.30f, 0.18f) > 0.5f)
+        assertTrue(com.example.ui.AnimatedPotrotiposHorseView.maneWeight(0.50f, 0.22f) > 0.5f)
+        assertTrue(com.example.ui.AnimatedPotrotiposHorseView.tailWeight(0.80f, 0.52f) > 0.5f)
+
+        // Texto inferior POTROTIPOS (v > 0.72) permanece completamente quieto
+        assertEquals(0f, com.example.ui.AnimatedPotrotiposHorseView.headWeight(0.30f, 0.80f), 0.0001f)
+        assertEquals(0f, com.example.ui.AnimatedPotrotiposHorseView.maneWeight(0.50f, 0.80f), 0.0001f)
+        assertEquals(0f, com.example.ui.AnimatedPotrotiposHorseView.tailWeight(0.80f, 0.80f), 0.0001f)
+    }
 }

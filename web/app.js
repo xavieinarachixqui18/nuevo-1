@@ -23,6 +23,8 @@ const MONTH_MAP = {
   DC: { code: "DC", name: "Diciembre", order: 12 },
 };
 
+const ALL_MONTHS = Object.values(MONTH_MAP).sort((a, b) => a.order - b.order);
+
 const PROTOTYPE_REGEX = /^PR(\d{2})-\d+([A-Z]+)$/;
 
 const PLACEHOLDER_SVG =
@@ -376,10 +378,12 @@ const state = {
   musicEnabled: true,
   hasRestoredSavedSelection: false,
   expandedHistoryIds: new Set(),
+  isDetalleOpen: false,
 };
 
 // Referencias DOM
 const dom = {
+  appShell: document.getElementById("appShell"),
   headerMeta: document.getElementById("headerMeta"),
   progressBar: document.getElementById("progressBar"),
   btnMusicToggle: document.getElementById("btnMusicToggle"),
@@ -416,7 +420,16 @@ const dom = {
   errorMessage: document.getElementById("errorMessage"),
   btnRetry: document.getElementById("btnRetry"),
   btnRefresh: document.getElementById("btnRefresh"),
+  btnDetalle: document.getElementById("btnDetalle"),
+  horseCanvas: document.getElementById("horseCanvas"),
   toastNotice: document.getElementById("toastNotice"),
+
+  detalleView: document.getElementById("detalleView"),
+  btnDetalleBack: document.getElementById("btnDetalleBack"),
+  detalleHeaderYear: document.getElementById("detalleHeaderYear"),
+  detalleYearBanner: document.getElementById("detalleYearBanner"),
+  detalleTotalSummary: document.getElementById("detalleTotalSummary"),
+  detalleMonthsList: document.getElementById("detalleMonthsList"),
 
   imageModal: document.getElementById("imageModal"),
   modalComponentName: document.getElementById("modalComponentName"),
@@ -468,6 +481,41 @@ function getFilteredComponents() {
       i.month.code === state.selectedMonth.code &&
       i.prototypeCode === state.selectedPrototype
   );
+}
+
+function extractPrototypeSequence(code) {
+  const afterDash = String(code || "").split("-")[1] || "";
+  const match = /^(\d+)/.exec(afterDash);
+  return match ? Number.parseInt(match[1], 10) : Number.MAX_SAFE_INTEGER;
+}
+
+function buildMonthlyDetainedSummary(items, year) {
+  if (year == null) {
+    return ALL_MONTHS.map((month) => ({ month, detainedPrototypes: [] }));
+  }
+  const yearDetained = (items || []).filter(
+    (item) => item.year === year && item.status === "DETENIDO"
+  );
+  return ALL_MONTHS.map((month) => {
+    const byProto = new Map();
+    for (const item of yearDetained) {
+      if (item.month?.code !== month.code) continue;
+      byProto.set(item.prototypeCode, (byProto.get(item.prototypeCode) || 0) + 1);
+    }
+    const detainedPrototypes = [...byProto.entries()]
+      .map(([prototypeCode, detainedCount]) => ({
+        prototypeCode,
+        month,
+        detainedCount,
+      }))
+      .sort((a, b) => {
+        const seqDiff =
+          extractPrototypeSequence(a.prototypeCode) -
+          extractPrototypeSequence(b.prototypeCode);
+        return seqDiff !== 0 ? seqDiff : a.prototypeCode.localeCompare(b.prototypeCode);
+      });
+    return { month, detainedPrototypes };
+  });
 }
 
 function persistCurrentSelection() {
@@ -712,6 +760,7 @@ function render() {
   }
 
   renderComponentsList(components);
+  renderDetalleView();
 }
 
 function renderComponentsList(components) {
@@ -877,6 +926,97 @@ function renderComponentsList(components) {
     wrapper.appendChild(row);
     wrapper.appendChild(historyDropdown);
     dom.componentsList.appendChild(wrapper);
+  }
+}
+
+function renderDetalleView() {
+  const years = getAvailableYears();
+  const detailYear = state.selectedYear != null ? state.selectedYear : years[0] ?? null;
+  const yearLabel = detailYear != null ? `AÑO ${detailYear}` : "SIN AÑO";
+
+  dom.detalleHeaderYear.textContent = yearLabel;
+  dom.detalleYearBanner.textContent = yearLabel;
+
+  const summary = buildMonthlyDetainedSummary(state.allItems, detailYear);
+  const totalDetained = summary.reduce((acc, row) => acc + row.detainedPrototypes.length, 0);
+  dom.detalleTotalSummary.textContent = `${totalDetained} prototipos con estatus DETENIDO`;
+
+  dom.detalleMonthsList.innerHTML = "";
+  const stopIconPath = statusMeta("DETENIDO").iconPath;
+
+  for (const monthRow of summary) {
+    const rowEl = document.createElement("div");
+    rowEl.className = "detalle-month-row";
+
+    const monthNameEl = document.createElement("div");
+    monthNameEl.className = "detalle-month-name";
+    monthNameEl.textContent = monthRow.month.name.toUpperCase();
+    rowEl.appendChild(monthNameEl);
+
+    if (monthRow.detainedPrototypes.length === 0) {
+      const emptyEl = document.createElement("span");
+      emptyEl.className = "detalle-empty-month";
+      emptyEl.textContent = "Sin detenidos";
+      rowEl.appendChild(emptyEl);
+    } else {
+      const wrapEl = document.createElement("div");
+      wrapEl.className = "detalle-prototypes-wrap";
+
+      for (const proto of monthRow.detainedPrototypes) {
+        const chipBtn = document.createElement("button");
+        chipBtn.type = "button";
+        chipBtn.className = "detalle-proto-chip";
+        chipBtn.setAttribute("aria-label", `${proto.prototypeCode} DETENIDO`);
+        chipBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${stopIconPath}"/></svg><span>${proto.prototypeCode}</span>`;
+        chipBtn.addEventListener("click", () => {
+          if (detailYear == null) return;
+          state.hasRestoredSavedSelection = true;
+          state.selectedYear = detailYear;
+          state.selectedMonth = proto.month;
+          state.selectedPrototype = proto.prototypeCode;
+          persistCurrentSelection();
+          render();
+          closeDetalleView();
+        });
+        wrapEl.appendChild(chipBtn);
+      }
+
+      rowEl.appendChild(wrapEl);
+    }
+
+    dom.detalleMonthsList.appendChild(rowEl);
+  }
+}
+
+function openDetalleView() {
+  if (state.isDetalleOpen) return;
+  closeAllMenus();
+  renderDetalleView();
+  state.isDetalleOpen = true;
+  dom.appShell.classList.add("is-detalle-open");
+  dom.detalleView.setAttribute("aria-hidden", "false");
+  try {
+    if (!window.history.state || !window.history.state.detalleOpen) {
+      window.history.pushState({ detalleOpen: true }, "");
+    }
+  } catch {
+    // Ignorar en entornos sin history API
+  }
+}
+
+function closeDetalleView({ fromPopState = false } = {}) {
+  if (!state.isDetalleOpen) return;
+  state.isDetalleOpen = false;
+  dom.appShell.classList.remove("is-detalle-open");
+  dom.detalleView.setAttribute("aria-hidden", "true");
+  if (!fromPopState) {
+    try {
+      if (window.history.state && window.history.state.detalleOpen) {
+        window.history.back();
+      }
+    } catch {
+      // Ignorar en entornos sin history API
+    }
   }
 }
 
@@ -1188,6 +1328,242 @@ function startSnowfall(canvas, { color, flakeCount }) {
   requestAnimationFrame(frame);
 }
 
+// Caballo POTROTIPOS animado: cabeza se mueve suavemente de vez en cuando y crines/cola como dulce seda al viento
+function startAnimatedHorse(canvas) {
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  const COLS = 22;
+  const ROWS = 16;
+
+  function smoothStep(t) {
+    const c = Math.max(0, Math.min(1, t));
+    return c * c * (3 - 2 * c);
+  }
+
+  function evaluateHeadAngleRad(tSec) {
+    const cycle = ((tSec % 5.2) + 5.2) % 5.2;
+    if (cycle > 1.85) return 0;
+    const p = Math.max(0, Math.min(1, cycle / 1.85));
+    const env = Math.sin(Math.PI * p);
+    const gesture = Math.sin(Math.PI * 2 * p);
+    return 0.068 * env * (0.55 + 0.45 * gesture);
+  }
+
+  function headWeight(u, v) {
+    if (u < 0.22 || u > 0.41 || v < 0.04 || v > 0.34) return 0;
+    const leftFade = smoothStep((u - 0.22) / 0.05);
+    const rightFade = 1 - smoothStep((u - 0.34) / 0.07);
+    const topFade = smoothStep((v - 0.04) / 0.05);
+    const bottomFade = 1 - smoothStep((v - 0.27) / 0.07);
+    return leftFade * rightFade * topFade * bottomFade;
+  }
+
+  function maneWeight(u, v) {
+    if (u < 0.34 || u > 0.65 || v < 0.04 || v > 0.40) return 0;
+    const rootAnchor = smoothStep((u - 0.34) / 0.14);
+    const tipFade = 1 - smoothStep((u - 0.59) / 0.06);
+    const topFade = smoothStep((v - 0.04) / 0.05);
+    const bottomFade = 1 - smoothStep((v - 0.33) / 0.07);
+    return rootAnchor * tipFade * topFade * bottomFade;
+  }
+
+  function tailWeight(u, v) {
+    if (u < 0.665 || u > 0.92 || v < 0.34 || v > 0.72) return 0;
+    const rootAnchor = smoothStep((u - 0.665) / 0.09);
+    const tipFade = 1 - smoothStep((u - 0.87) / 0.05);
+    const topFade = smoothStep((v - 0.34) / 0.06);
+    const bottomFade = 1 - smoothStep((v - 0.65) / 0.07);
+    return rootAnchor * tipFade * topFade * bottomFade;
+  }
+
+  const img = new Image();
+  let imgReady = false;
+  img.onload = () => {
+    imgReady = true;
+    resize();
+  };
+  img.src = "assets/potrotipos-horse.jpg";
+
+  let width = 0;
+  let height = 0;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let elapsed = 0;
+  let lastTs = 0;
+
+  const gridX = new Float32Array((ROWS + 1) * (COLS + 1));
+  const gridY = new Float32Array((ROWS + 1) * (COLS + 1));
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    width = rect.width;
+    height = rect.height;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.floor(width * dpr));
+    canvas.height = Math.max(1, Math.floor(height * dpr));
+  }
+
+  function drawTexturedTriangle(u0, v0, u1, v1, u2, v2, x0, y0, x1, y1, x2, y2) {
+    const du1 = u1 - u0;
+    const dv1 = v1 - v0;
+    const du2 = u2 - u0;
+    const dv2 = v2 - v0;
+    const det = du1 * dv2 - du2 * dv1;
+    if (Math.abs(det) < 1e-6) return;
+
+    const cx = (x0 + x1 + x2) / 3;
+    const cy = (y0 + y1 + y2) / 3;
+    const expand = (px, py) => {
+      const vx = px - cx;
+      const vy = py - cy;
+      const len = Math.hypot(vx, vy) || 1;
+      return [px + (vx / len) * 0.48, py + (vy / len) * 0.48];
+    };
+    const [ex0, ey0] = expand(x0, y0);
+    const [ex1, ey1] = expand(x1, y1);
+    const [ex2, ey2] = expand(x2, y2);
+
+    const dx1 = x1 - x0;
+    const dx2 = x2 - x0;
+    const dy1 = y1 - y0;
+    const dy2 = y2 - y0;
+
+    const a = (dx1 * dv2 - dx2 * dv1) / det;
+    const c = (dx2 * du1 - dx1 * du2) / det;
+    const b = (dy1 * dv2 - dy2 * dv1) / det;
+    const d = (dy2 * du1 - dy1 * du2) / det;
+    const e = x0 - a * u0 - c * v0;
+    const f = y0 - b * u0 - d * v0;
+
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.beginPath();
+    ctx.moveTo(ex0, ey0);
+    ctx.lineTo(ex1, ey1);
+    ctx.lineTo(ex2, ey2);
+    ctx.closePath();
+    ctx.clip();
+    ctx.setTransform(dpr * a, dpr * b, dpr * c, dpr * d, dpr * e, dpr * f);
+    ctx.drawImage(img, 0, 0);
+    ctx.restore();
+  }
+
+  function frame(ts) {
+    if (!document.hidden && width > 0 && height > 0 && imgReady && img.naturalWidth > 0) {
+      const dt = lastTs ? Math.min((ts - lastTs) / 1000, 0.034) : 0.016;
+      lastTs = ts;
+      elapsed += dt;
+
+      const scale = Math.min(width / img.naturalWidth, height / img.naturalHeight);
+      const drawW = img.naturalWidth * scale;
+      const drawH = img.naturalHeight * scale;
+      const drawLeft = (width - drawW) * 0.5;
+      const drawTop = (height - drawH) * 0.5;
+
+      const headAngle = evaluateHeadAngleRad(elapsed);
+      const gust = 0.72 + 0.28 * Math.sin(elapsed * 0.9);
+      const pivotX = drawLeft + 0.375 * drawW;
+      const pivotY = drawTop + 0.305 * drawH;
+      const cosA = Math.cos(headAngle);
+      const sinA = Math.sin(headAngle);
+
+      for (let row = 0; row <= ROWS; row += 1) {
+        const v = row / ROWS;
+        const baseY = drawTop + v * drawH;
+        for (let col = 0; col <= COLS; col += 1) {
+          const u = col / COLS;
+          let x = drawLeft + u * drawW;
+          let y = baseY;
+
+          const headW = headWeight(u, v);
+          if (headW > 0.001 && headAngle !== 0) {
+            const rx = x - pivotX;
+            const ry = y - pivotY;
+            const rotX = pivotX + rx * cosA - ry * sinA;
+            const rotY = pivotY + rx * sinA + ry * cosA;
+            x += (rotX - x) * headW;
+            y += (rotY - y) * headW;
+          }
+
+          const maneW = maneWeight(u, v);
+          if (maneW > 0.001) {
+            const wave1 = Math.sin(u * 14 - elapsed * 3.0 + v * 5.2);
+            const wave2 = Math.sin(u * 23 - elapsed * 4.7 - v * 4.0);
+            const swayX = Math.cos(u * 12 - elapsed * 2.8 + v * 4.0);
+            x += maneW * gust * (drawW * 0.0085 * swayX);
+            y += maneW * gust * (drawH * 0.023 * wave1 + drawH * 0.010 * wave2);
+          }
+
+          const tailW = tailWeight(u, v);
+          if (tailW > 0.001) {
+            const wave1 = Math.sin(u * 13 - elapsed * 2.7 + v * 6.0);
+            const wave2 = Math.sin(u * 21 - elapsed * 4.4 - v * 3.5);
+            const swayX = Math.sin(v * 10 - elapsed * 2.5);
+            x += tailW * gust * (drawW * 0.010 * swayX);
+            y += tailW * gust * (drawH * 0.026 * wave1 + drawH * 0.011 * wave2);
+          }
+
+          const idx = row * (COLS + 1) + col;
+          gridX[idx] = x;
+          gridY[idx] = y;
+        }
+      }
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const iw = img.naturalWidth;
+      const ih = img.naturalHeight;
+      for (let row = 0; row < ROWS; row += 1) {
+        const sv0 = (row / ROWS) * ih;
+        const sv1 = ((row + 1) / ROWS) * ih;
+        for (let col = 0; col < COLS; col += 1) {
+          const su0 = (col / COLS) * iw;
+          const su1 = ((col + 1) / COLS) * iw;
+
+          const i00 = row * (COLS + 1) + col;
+          const i10 = i00 + 1;
+          const i01 = i00 + (COLS + 1);
+          const i11 = i01 + 1;
+
+          drawTexturedTriangle(
+            su0, sv0, su1, sv0, su1, sv1,
+            gridX[i00], gridY[i00], gridX[i10], gridY[i10], gridX[i11], gridY[i11]
+          );
+          drawTexturedTriangle(
+            su0, sv0, su1, sv1, su0, sv1,
+            gridX[i00], gridY[i00], gridX[i11], gridY[i11], gridX[i01], gridY[i01]
+          );
+        }
+      }
+
+      // Sutil hilo de brisa sedosa acompañando las crines
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const breezeAlpha = 0.07 + 0.055 * (0.5 + 0.5 * Math.sin(elapsed * 1.4));
+      ctx.strokeStyle = `rgba(147, 197, 253, ${breezeAlpha.toFixed(3)})`;
+      ctx.lineWidth = 1.1;
+      ctx.lineCap = "round";
+      const shift = (elapsed * 0.14) % 1;
+      const startX = drawLeft + (0.40 + shift * 0.18) * drawW;
+      const startY = drawTop + (0.19 + 0.02 * Math.sin(elapsed * 2.6)) * drawH;
+      const endX = startX + 0.11 * drawW;
+      const endY = startY - 0.015 * drawH + 0.015 * drawH * Math.cos(elapsed * 3.1);
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(endX, endY);
+      ctx.stroke();
+    } else {
+      lastTs = ts;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  resize();
+  window.addEventListener("resize", resize);
+  requestAnimationFrame(frame);
+}
+
 // Inicialización
 function init() {
   const prefs = loadPreferences();
@@ -1202,11 +1578,20 @@ function init() {
     if (e.key === "Escape") {
       closeAllMenus();
       closeImageModal();
+      closeDetalleView();
+    }
+  });
+
+  window.addEventListener("popstate", () => {
+    if (state.isDetalleOpen) {
+      closeDetalleView({ fromPopState: true });
     }
   });
 
   dom.btnRefresh.addEventListener("click", () => fetchData({ silent: false }));
   dom.btnRetry.addEventListener("click", () => fetchData({ silent: false }));
+  dom.btnDetalle.addEventListener("click", openDetalleView);
+  dom.btnDetalleBack.addEventListener("click", () => closeDetalleView());
 
   dom.btnMusicToggle.addEventListener("click", () => {
     state.musicEnabled = !state.musicEnabled;
@@ -1236,6 +1621,7 @@ function init() {
     color: "#60A5FA",
     flakeCount: 18,
   });
+  startAnimatedHorse(dom.horseCanvas);
 
   const cached = loadCachedData();
   if (cached) {

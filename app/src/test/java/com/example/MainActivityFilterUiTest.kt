@@ -217,4 +217,47 @@ class MainActivityFilterUiTest {
             assertEquals(2, adapter.count)
         }
     }
+
+    @Test
+    fun `clicking DETALLE shows selected year and consecutive detained prototypes by month and closes on back`() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity = controller.get()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val dropdownYear = activity.findViewById<AutoCompleteTextView>(R.id.dropdownYear)
+        val yearPos = (0 until dropdownYear.adapter.count)
+            .first { dropdownYear.adapter.getItem(it).toString() == "2026" }
+        dropdownYear.onItemClickListener.onItemClick(
+            null,
+            null,
+            yearPos,
+            dropdownYear.adapter.getItemId(yearPos),
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val detalleContainer = activity.findViewById<android.view.View>(R.id.detalleScreenContainer)
+        val btnDetalle = activity.findViewById<android.view.View>(R.id.btnDetalle)
+        val btnDetalleBack = activity.findViewById<android.view.View>(R.id.btnDetalleBack)
+        val tvDetalleYearBanner = activity.findViewById<android.widget.TextView>(R.id.tvDetalleYearBanner)
+        val layoutDetalleMonthsList = activity.findViewById<android.widget.LinearLayout>(R.id.layoutDetalleMonthsList)
+
+        assertEquals(android.view.View.GONE, detalleContainer.visibility)
+
+        btnDetalle.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(android.view.View.VISIBLE, detalleContainer.visibility)
+        assertEquals("AÑO 2026", tvDetalleYearBanner.text.toString())
+        assertEquals(12, layoutDetalleMonthsList.childCount)
+
+        val decemberRow = layoutDetalleMonthsList.getChildAt(11)
+        val decChipGroup = decemberRow.findViewById<com.google.android.material.chip.ChipGroup>(R.id.chipGroupPrototypes)
+        assertEquals(1, decChipGroup.childCount)
+        val chipText = decChipGroup.getChildAt(0).findViewById<android.widget.TextView>(R.id.tvPrototypeCodeChip)
+        assertEquals("PR26-003DC", chipText.text.toString())
+
+        btnDetalleBack.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(android.view.View.GONE, detalleContainer.visibility)
+    }
 }

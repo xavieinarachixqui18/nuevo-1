@@ -15,6 +15,8 @@ import com.example.data.remote.QueretaroTimeProvider
 import com.example.data.remote.SystemQueretaroTimeProvider
 import com.example.data.remote.UpdateCheckResult
 import com.example.domain.MonthInfo
+import com.example.domain.MonthlyDetainedSummary
+import com.example.domain.PrototypeParser
 import com.example.domain.StatusHistoryEntry
 import com.example.domain.SubassemblyItem
 import com.example.domain.ValidationStatus
@@ -51,6 +53,8 @@ data class MainUiState(
     val isCheckingUpdate: Boolean = false,
     val shouldShowUpdateDialog: Boolean = false,
     val updateFeedback: UpdateFeedback? = null,
+    val detailYear: Int? = null,
+    val monthlyDetainedSummary: List<MonthlyDetainedSummary> = emptyList(),
 )
 
 class MainViewModel(
@@ -292,6 +296,9 @@ class MainViewModel(
             persistSelection(nextYear, nextMonth?.code, nextPrototype)
         }
 
+        val resolvedDetailYear = nextYear ?: years.firstOrNull()
+        val detainedSummary = PrototypeParser.buildMonthlyDetainedSummary(items, resolvedDetailYear)
+
         _uiState.update {
             it.copy(
                 isLoading = false,
@@ -310,6 +317,8 @@ class MainViewModel(
                 noRevisadoCount = components.count { c -> c.status == ValidationStatus.NO_REVISADO },
                 detenidoCount = components.count { c -> c.status == ValidationStatus.DETENIDO },
                 isMusicEnabled = savedSelection?.musicEnabled ?: it.isMusicEnabled,
+                detailYear = resolvedDetailYear,
+                monthlyDetainedSummary = detainedSummary,
             )
         }
     }
@@ -401,6 +410,7 @@ class MainViewModel(
         if (_uiState.value.selectedYear == year) return
         hasRestoredSavedSelection = true
         val months = monthsForYear(year)
+        val detainedSummary = PrototypeParser.buildMonthlyDetainedSummary(allItems, year)
         _uiState.update {
             it.copy(
                 selectedYear = year,
@@ -413,6 +423,8 @@ class MainViewModel(
                 validadoCount = 0,
                 noRevisadoCount = 0,
                 detenidoCount = 0,
+                detailYear = year,
+                monthlyDetainedSummary = detainedSummary,
             )
         }
         persistSelection(year = year, monthCode = null, prototypeCode = null)
@@ -460,6 +472,40 @@ class MainViewModel(
         persistSelection(
             year = currentYear,
             monthCode = currentMonth.code,
+            prototypeCode = prototypeCode,
+        )
+    }
+
+    fun selectPrototypeFromDetail(
+        year: Int,
+        month: MonthInfo,
+        prototypeCode: String,
+    ) {
+        hasRestoredSavedSelection = true
+        val months = monthsForYear(year)
+        val prototypes = prototypesFor(year, month)
+        val components = componentsFor(year, month, prototypeCode)
+        val clienteLabel = resolveClienteLabel(components)
+        val detainedSummary = PrototypeParser.buildMonthlyDetainedSummary(allItems, year)
+        _uiState.update {
+            it.copy(
+                selectedYear = year,
+                availableMonths = months,
+                selectedMonth = month,
+                availablePrototypes = prototypes,
+                selectedPrototype = prototypeCode,
+                selectedCliente = clienteLabel,
+                filteredComponents = components,
+                validadoCount = components.count { c -> c.status == ValidationStatus.VALIDADO },
+                noRevisadoCount = components.count { c -> c.status == ValidationStatus.NO_REVISADO },
+                detenidoCount = components.count { c -> c.status == ValidationStatus.DETENIDO },
+                detailYear = year,
+                monthlyDetainedSummary = detainedSummary,
+            )
+        }
+        persistSelection(
+            year = year,
+            monthCode = month.code,
             prototypeCode = prototypeCode,
         )
     }

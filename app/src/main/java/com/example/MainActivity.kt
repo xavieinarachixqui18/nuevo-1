@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.Window
 import android.view.animation.LinearInterpolator
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.annotation.VisibleForTesting
@@ -22,6 +23,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -35,7 +37,10 @@ import com.example.data.remote.GitHubAppUpdateChecker
 import com.example.data.remote.RemoteQueretaroTimeProvider
 import com.example.databinding.ActivityMainBinding
 import com.example.databinding.DialogImagePreviewBinding
+import com.example.databinding.ItemDetalleMonthRowBinding
+import com.example.databinding.ItemDetallePrototypeChipBinding
 import com.example.domain.MonthInfo
+import com.example.domain.MonthlyDetainedSummary
 import com.example.domain.SubassemblyItem
 import com.example.ui.MainUiState
 import com.example.ui.MainViewModel
@@ -67,6 +72,15 @@ class MainActivity : AppCompatActivity() {
     private var renderedYears: List<Int> = emptyList()
     private var renderedMonths: List<MonthInfo> = emptyList()
     private var renderedPrototypes: List<String> = emptyList()
+    private var renderedDetailYear: Int? = Int.MIN_VALUE
+    private var renderedDetailSummary: List<MonthlyDetainedSummary> = emptyList()
+    private var isDetalleVisible: Boolean = false
+
+    private val detalleBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            closeDetalleScreen()
+        }
+    }
 
     companion object {
         @VisibleForTesting
@@ -80,12 +94,14 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         musicPlayer = ChristmasMusicPlayer(this)
+        onBackPressedDispatcher.addCallback(this, detalleBackCallback)
 
         applyEdgeToEdgeInsets()
         setupDropdownIconColors()
         setupRecyclerView()
         setupDropdownListeners()
         setupRefreshActions()
+        setupDetalleActions()
         setupUpdateActions()
         setupMusicToggle()
         styleSummaryPills()
@@ -97,11 +113,13 @@ class MainActivity : AppCompatActivity() {
         musicPlayer.onStart()
         binding.snowHeaderOverlay.startAnimation()
         binding.snowHorseOverlay.startAnimation()
+        binding.ivPotrotiposFooter.startAnimation()
     }
 
     override fun onStop() {
         binding.snowHeaderOverlay.pauseAnimation()
         binding.snowHorseOverlay.pauseAnimation()
+        binding.ivPotrotiposFooter.pauseAnimation()
         stopDetenidoPillAnimation()
         stopValidadoPillAnimation()
         musicPlayer.onStop()
@@ -120,11 +138,15 @@ class MainActivity : AppCompatActivity() {
     private fun applyEdgeToEdgeInsets() {
         val initialHeaderTopPadding = binding.layoutHeader.paddingTop
         val initialFooterBottomPadding = binding.layoutFooter.paddingBottom
+        val initialDetalleHeaderTopPadding = binding.layoutDetalleHeader.paddingTop
+        val initialDetalleScrollBottomPadding = binding.scrollDetalleMonths.paddingBottom
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.rootLayout) { _, windowInsets ->
             val systemBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
             binding.layoutHeader.updatePadding(top = initialHeaderTopPadding + systemBars.top)
             binding.layoutFooter.updatePadding(bottom = initialFooterBottomPadding + systemBars.bottom)
+            binding.layoutDetalleHeader.updatePadding(top = initialDetalleHeaderTopPadding + systemBars.top)
+            binding.scrollDetalleMonths.updatePadding(bottom = initialDetalleScrollBottomPadding + systemBars.bottom)
             windowInsets
         }
     }
@@ -199,6 +221,84 @@ class MainActivity : AppCompatActivity() {
         binding.swipeRefresh.setOnRefreshListener {
             viewModel.refresh()
         }
+    }
+
+    private fun setupDetalleActions() {
+        binding.btnDetalle.setOnClickListener {
+            openDetalleScreen()
+        }
+        binding.btnDetalleBack.setOnClickListener {
+            closeDetalleScreen()
+        }
+    }
+
+    private fun openDetalleScreen() {
+        if (isDetalleVisible) return
+        isDetalleVisible = true
+        detalleBackCallback.isEnabled = true
+
+        binding.mainScreenContainer.animate().cancel()
+        binding.detalleScreenContainer.animate().cancel()
+        binding.detalleScreenContainer.visibility = View.VISIBLE
+
+        val width = binding.rootLayout.width.toFloat()
+        if (width <= 0f) {
+            binding.detalleScreenContainer.translationX = 0f
+            binding.mainScreenContainer.translationX = 0f
+            binding.mainScreenContainer.alpha = 1f
+            return
+        }
+
+        val interpolator = FastOutSlowInInterpolator()
+        binding.detalleScreenContainer.translationX = width
+        binding.detalleScreenContainer.animate()
+            .translationX(0f)
+            .setDuration(280L)
+            .setInterpolator(interpolator)
+            .start()
+        binding.mainScreenContainer.animate()
+            .translationX(-width * 0.25f)
+            .alpha(0.45f)
+            .setDuration(280L)
+            .setInterpolator(interpolator)
+            .start()
+    }
+
+    private fun closeDetalleScreen() {
+        if (!isDetalleVisible) return
+        isDetalleVisible = false
+        detalleBackCallback.isEnabled = false
+
+        binding.mainScreenContainer.animate().cancel()
+        binding.detalleScreenContainer.animate().cancel()
+
+        val width = binding.rootLayout.width.toFloat()
+        if (width <= 0f) {
+            binding.detalleScreenContainer.visibility = View.GONE
+            binding.detalleScreenContainer.translationX = 0f
+            binding.mainScreenContainer.translationX = 0f
+            binding.mainScreenContainer.alpha = 1f
+            return
+        }
+
+        val interpolator = FastOutSlowInInterpolator()
+        binding.mainScreenContainer.animate()
+            .translationX(0f)
+            .alpha(1f)
+            .setDuration(260L)
+            .setInterpolator(interpolator)
+            .start()
+        binding.detalleScreenContainer.animate()
+            .translationX(width)
+            .setDuration(260L)
+            .setInterpolator(interpolator)
+            .withEndAction {
+                if (!isDetalleVisible) {
+                    binding.detalleScreenContainer.visibility = View.GONE
+                    binding.detalleScreenContainer.translationX = 0f
+                }
+            }
+            .start()
     }
 
     private fun setupUpdateActions() {
@@ -521,6 +621,83 @@ class MainActivity : AppCompatActivity() {
                     binding.tvEmptyBody.setText(R.string.empty_no_components_body)
                 }
             }
+        }
+
+        renderDetalleSummary(state.detailYear, state.monthlyDetainedSummary)
+    }
+
+    private fun renderDetalleSummary(
+        detailYear: Int?,
+        summary: List<MonthlyDetainedSummary>,
+    ) {
+        if (renderedDetailYear == detailYear && renderedDetailSummary == summary) return
+        renderedDetailYear = detailYear
+        renderedDetailSummary = summary
+
+        val yearText = if (detailYear != null) {
+            getString(R.string.detail_year_format, detailYear)
+        } else {
+            getString(R.string.detail_no_year)
+        }
+        binding.tvDetalleHeaderYear.text = yearText
+        binding.tvDetalleYearBanner.text = yearText
+
+        val totalDetainedPrototypes = summary.sumOf { it.detainedPrototypes.size }
+        binding.tvDetalleTotalSummary.text =
+            getString(R.string.detail_total_format, totalDetainedPrototypes)
+
+        val density = resources.displayMetrics.density
+        val strokePx = (1f * density).toInt().coerceAtLeast(1)
+        val chipBgColor = ContextCompat.getColor(this, R.color.status_detenido_bg)
+        val chipBorderColor = ContextCompat.getColor(this, R.color.status_detenido_border)
+
+        binding.layoutDetalleMonthsList.removeAllViews()
+        for (monthSummary in summary) {
+            val rowBinding = ItemDetalleMonthRowBinding.inflate(
+                layoutInflater,
+                binding.layoutDetalleMonthsList,
+                false,
+            )
+            rowBinding.tvMonthName.text = monthSummary.month.name.uppercase()
+
+            if (monthSummary.detainedPrototypes.isEmpty()) {
+                rowBinding.chipGroupPrototypes.visibility = View.GONE
+                rowBinding.tvNoDetained.visibility = View.VISIBLE
+            } else {
+                rowBinding.tvNoDetained.visibility = View.GONE
+                rowBinding.chipGroupPrototypes.visibility = View.VISIBLE
+                rowBinding.chipGroupPrototypes.removeAllViews()
+
+                for (protoSummary in monthSummary.detainedPrototypes) {
+                    val chipBinding = ItemDetallePrototypeChipBinding.inflate(
+                        layoutInflater,
+                        rowBinding.chipGroupPrototypes,
+                        false,
+                    )
+                    chipBinding.pillDetalleChip.background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 999f * density
+                        setColor(chipBgColor)
+                        setStroke(strokePx, chipBorderColor)
+                    }
+                    chipBinding.tvPrototypeCodeChip.text = protoSummary.prototypeCode
+                    chipBinding.root.contentDescription =
+                        "${protoSummary.prototypeCode} ${getString(R.string.status_detenido)}"
+                    chipBinding.root.setOnClickListener {
+                        if (detailYear != null) {
+                            viewModel.selectPrototypeFromDetail(
+                                year = detailYear,
+                                month = protoSummary.month,
+                                prototypeCode = protoSummary.prototypeCode,
+                            )
+                            closeDetalleScreen()
+                        }
+                    }
+                    rowBinding.chipGroupPrototypes.addView(chipBinding.root)
+                }
+            }
+
+            binding.layoutDetalleMonthsList.addView(rowBinding.root)
         }
     }
 

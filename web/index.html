@@ -7,11 +7,12 @@
   <title>Status Prototipos</title>
   <link rel="icon" type="image/jpeg" href="assets/favicon.jpg" />
   <link rel="apple-touch-icon" href="assets/favicon.jpg" />
-  <link rel="stylesheet" href="styles.css?v=20261216-1" />
+  <link rel="stylesheet" href="styles.css?v=20261216-2" />
   <link rel="manifest" href="manifest.json" />
 </head>
 <body>
-  <div class="app-shell">
+  <div class="app-shell" id="appShell">
+    <div class="screen-view screen-main" id="mainView">
     <!-- Dark Red High-Contrast Header -->
     <header class="app-header" id="appHeader">
       <canvas class="snow-canvas" id="snowHeaderCanvas" aria-hidden="true"></canvas>
@@ -152,24 +153,75 @@
     <!-- Inline Toast / Snackbar -->
     <div class="toast hidden" id="toastNotice" role="status" aria-live="polite"></div>
 
-    <!-- Footer: ACTUALIZAR Button + POTROTIPOS Horse Art with Snowfall -->
+    <!-- Footer: ACTUALIZAR + DETALLE Buttons + POTROTIPOS Animated Horse Art with Snowfall -->
     <footer class="app-footer">
-      <button type="button" class="btn-refresh" id="btnRefresh">
-        <svg class="refresh-icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path fill="currentColor" d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
-        </svg>
-        <span>ACTUALIZAR</span>
-      </button>
+      <div class="footer-actions">
+        <button type="button" class="btn-refresh" id="btnRefresh">
+          <svg class="refresh-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/>
+          </svg>
+          <span>ACTUALIZAR</span>
+        </button>
+
+        <button type="button" class="btn-detalle" id="btnDetalle">
+          <svg class="detail-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M4 5h16v2H4V5zm0 6h10v2H4v-2zm0 6h12v2H4v-2zm13.5-4.5c1.93 0 3.5 1.57 3.5 3.5s-1.57 3.5-3.5 3.5-3.5-1.57-3.5-3.5 1.57-3.5 3.5-3.5zm-.6 1.6v2.2h1.2v-2.2h-.6zm0 2.9v1h1.2v-1h-1.2z"/>
+          </svg>
+          <span>DETALLE</span>
+        </button>
+      </div>
 
       <div class="horse-container">
-        <img
-          src="assets/potrotipos-horse.jpg"
-          alt="Potrotipos"
-          class="horse-img"
-        />
+        <canvas
+          id="horseCanvas"
+          class="horse-canvas"
+          role="img"
+          aria-label="Ilustración de caballo con texto POTROTIPOS"
+        ></canvas>
         <canvas class="snow-canvas" id="snowHorseCanvas" aria-hidden="true"></canvas>
       </div>
     </footer>
+    </div>
+
+    <!-- Detalle Screen: Año seleccionado arriba + meses con prototipos detenidos consecutivos -->
+    <section
+      class="screen-view screen-detalle"
+      id="detalleView"
+      aria-hidden="true"
+      aria-label="Resumen de prototipos detenidos"
+    >
+      <header class="app-header detalle-header">
+        <button
+          type="button"
+          class="detalle-back-btn"
+          id="btnDetalleBack"
+          aria-label="Volver a la pantalla principal"
+          title="Volver"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" />
+          </svg>
+        </button>
+        <div class="header-text">
+          <h2 class="detalle-header-title">RESUMEN DE DETENIDOS</h2>
+          <p class="detalle-header-year" id="detalleHeaderYear">AÑO --</p>
+        </div>
+      </header>
+
+      <div class="detalle-year-banner">
+        <svg class="detalle-banner-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M15.73 3H8.27L3 8.27v7.46L8.27 21h7.46L21 15.73V8.27L15.73 3zM16 14.59L14.59 16 12 13.41 9.41 16 8 14.59 10.59 12 8 9.41 9.41 8 12 10.59 14.59 8 16 9.41 13.41 12 16 14.59z"/>
+        </svg>
+        <div class="detalle-banner-text">
+          <div class="detalle-year-title" id="detalleYearBanner">AÑO --</div>
+          <div class="detalle-total-summary" id="detalleTotalSummary">0 prototipos con estatus DETENIDO</div>
+        </div>
+      </div>
+
+      <div class="detalle-content">
+        <div class="detalle-months-list" id="detalleMonthsList"></div>
+      </div>
+    </section>
   </div>
 
   <!-- Image Preview Modal -->
@@ -194,6 +246,6 @@
     <source src="assets/musica_navidena.mp3" type="audio/mpeg" />
   </audio>
 
-  <script src="app.js?v=20261216-1"></script>
+  <script src="app.js?v=20261216-2"></script>
 </body>
 </html>

@@ -43,6 +43,17 @@ data class SubassemblyItem(
     val statusHistory: List<StatusHistoryEntry> = emptyList(),
 )
 
+data class DetainedPrototypeSummary(
+    val prototypeCode: String,
+    val month: MonthInfo,
+    val detainedCount: Int,
+)
+
+data class MonthlyDetainedSummary(
+    val month: MonthInfo,
+    val detainedPrototypes: List<DetainedPrototypeSummary>,
+)
+
 object PrototypeParser {
 
     private val monthMap: Map<String, MonthInfo> = mapOf(
@@ -141,4 +152,45 @@ object PrototypeParser {
     }
 
     fun monthForCode(code: String): MonthInfo? = monthMap[code.trim().uppercase()]
+
+    fun allMonths(): List<MonthInfo> = monthMap.values.sortedBy { it.order }
+
+    fun buildMonthlyDetainedSummary(
+        items: List<SubassemblyItem>,
+        year: Int?,
+    ): List<MonthlyDetainedSummary> {
+        val months = allMonths()
+        if (year == null) {
+            return months.map { MonthlyDetainedSummary(month = it, detainedPrototypes = emptyList()) }
+        }
+        val yearItems = items.filter { it.year == year && it.status == ValidationStatus.DETENIDO }
+        return months.map { month ->
+            val prototypes = yearItems
+                .filter { it.month.code == month.code }
+                .groupBy { it.prototypeCode }
+                .map { (code, list) ->
+                    DetainedPrototypeSummary(
+                        prototypeCode = code,
+                        month = month,
+                        detainedCount = list.size,
+                    )
+                }
+                .sortedWith(
+                    compareBy<DetainedPrototypeSummary>(
+                        { extractPrototypeSequence(it.prototypeCode) },
+                        { it.prototypeCode },
+                    ),
+                )
+            MonthlyDetainedSummary(
+                month = month,
+                detainedPrototypes = prototypes,
+            )
+        }
+    }
+
+    private fun extractPrototypeSequence(code: String): Int {
+        val afterDash = code.substringAfter('-', "")
+        val digits = afterDash.takeWhile { it.isDigit() }
+        return digits.toIntOrNull() ?: Int.MAX_VALUE
+    }
 }
