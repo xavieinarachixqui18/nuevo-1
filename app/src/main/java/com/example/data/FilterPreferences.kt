@@ -179,7 +179,7 @@ class DataStoreFilterPreferences(
             val finalStatus = if (reparsedStatus != ValidationStatus.OTRO) reparsedStatus else savedStatus
             val finalLabel = when {
                 reparsedStatus != ValidationStatus.OTRO -> reparsedLabel
-                finalStatus == ValidationStatus.DETENIDO -> "DETENIDO DIMENSIONES"
+                finalStatus == ValidationStatus.DETENIDO -> "DETENIDO"
                 else -> record.statusLabel
             }
             val trimmedEntryDate = record.entryDate.trim()
@@ -193,7 +193,7 @@ class DataStoreFilterPreferences(
                     if (reparsedEntryStatus != ValidationStatus.OTRO) reparsedEntryStatus else savedEntryStatus
                 val finalEntryLabel = when {
                     reparsedEntryStatus != ValidationStatus.OTRO -> reparsedEntryLabel
-                    finalEntryStatus == ValidationStatus.DETENIDO -> "DETENIDO DIMENSIONES"
+                    finalEntryStatus == ValidationStatus.DETENIDO -> "DETENIDO"
                     else -> entry.statusLabel
                 }
                 StatusHistoryEntry(

@@ -75,12 +75,12 @@ class PrototypeParserAndViewModelTest {
     }
 
     @Test
-    fun `parse status maps VALIDADO, NO REVISADO, and DETENIDO DIMENSIONES`() {
+    fun `parse status maps VALIDADO, NO REVISADO, and DETENIDO`() {
         assertEquals(ValidationStatus.VALIDADO to "VALIDADO", PrototypeParser.parseStatus("VALIDADO"))
         assertEquals(ValidationStatus.NO_REVISADO to "NO REVISADO", PrototypeParser.parseStatus("NO REVISADO"))
-        assertEquals(ValidationStatus.DETENIDO to "DETENIDO DIMENSIONES", PrototypeParser.parseStatus("DETENIDO"))
+        assertEquals(ValidationStatus.DETENIDO to "DETENIDO", PrototypeParser.parseStatus("DETENIDO"))
         assertEquals(
-            ValidationStatus.DETENIDO to "DETENIDO DIMENSIONES",
+            ValidationStatus.DETENIDO to "DETENIDO",
             PrototypeParser.parseStatus("DETENIDO DIMENSIONES"),
         )
         assertEquals(
@@ -102,6 +102,25 @@ class PrototypeParserAndViewModelTest {
         val rest = com.example.ui.SubassemblyAdapter.evaluateHeartbeat(0.85f)
         assertEquals(0f, rest.first, 0.001f)
         assertEquals(1f, rest.second, 0.001f)
+    }
+
+    @Test
+    fun `validado twinkle and acceptance stars oscillate smoothly and return to rest`() {
+        val start = com.example.ui.SubassemblyAdapter.evaluateValidadoTwinkle(0f)
+        assertEquals(0f, start.first, 0.001f)
+        assertEquals(1f, start.second, 0.001f)
+
+        val peak = com.example.ui.SubassemblyAdapter.evaluateValidadoTwinkle(0.20f)
+        assertTrue(peak.first > 0.9f)
+        assertTrue(peak.second < 0.9f)
+
+        val starPeak = com.example.ui.SubassemblyAdapter.evaluateStarBlink(0.25f, 0f)
+        assertEquals(1f, starPeak.first, 0.001f)
+        assertEquals(1.2f, starPeak.second, 0.001f)
+
+        val starRest = com.example.ui.SubassemblyAdapter.evaluateStarBlink(0.75f, 0f)
+        assertEquals(0.12f, starRest.first, 0.001f)
+        assertEquals(0.42f, starRest.second, 0.001f)
     }
 
     @Test
@@ -467,7 +486,7 @@ class PrototypeParserAndViewModelTest {
         assertEquals(3, item.statusHistory.size)
         assertEquals(ValidationStatus.VALIDADO, item.statusHistory[0].status)
         assertEquals(ValidationStatus.DETENIDO, item.statusHistory[1].status)
-        assertEquals("DETENIDO DIMENSIONES", item.statusHistory[1].statusLabel)
+        assertEquals("DETENIDO", item.statusHistory[1].statusLabel)
         assertEquals(ValidationStatus.NO_REVISADO, item.statusHistory[2].status)
     }
 }

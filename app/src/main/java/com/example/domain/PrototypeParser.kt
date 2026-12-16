@@ -100,7 +100,7 @@ object PrototypeParser {
         return when (normalized) {
             "VALIDADO" -> ValidationStatus.VALIDADO to "VALIDADO"
             "NO REVISADO" -> ValidationStatus.NO_REVISADO to "NO REVISADO"
-            "DETENIDO", "DETENIDO DIMENSIONES" -> ValidationStatus.DETENIDO to "DETENIDO DIMENSIONES"
+            "DETENIDO", "DETENIDO DIMENSIONES" -> ValidationStatus.DETENIDO to "DETENIDO"
             else -> ValidationStatus.OTRO to rawUpper
         }
     }

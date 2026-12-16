@@ -392,6 +392,10 @@ body {
   border-color: var(--validado-border);
 }
 
+.pill-validado.is-active {
+  animation: validado-twinkle 2s ease-in-out infinite;
+}
+
 .pill-no-revisado {
   color: var(--no-revisado-main);
   background: var(--no-revisado-bg);
@@ -620,7 +624,8 @@ body {
   white-space: nowrap;
 }
 
-.status-badge svg {
+.status-badge .status-badge-icon,
+.status-badge > svg:first-child {
   width: 15px;
   height: 15px;
   flex-shrink: 0;
@@ -628,9 +633,129 @@ body {
 
 .status-validado .status-strip { background: var(--validado-main); }
 .status-validado .status-badge {
+  position: relative;
+  overflow: visible;
   color: var(--validado-main);
   background: var(--validado-bg);
   border-color: var(--validado-border);
+  animation: validado-twinkle 2s ease-in-out infinite;
+}
+
+/* VALIDADO 20% más pequeño */
+.component-row.status-validado {
+  min-height: 74px;
+  padding: 6px 0;
+  gap: 8px;
+}
+
+.component-row.status-validado .status-strip {
+  width: 3px;
+  height: 61px;
+}
+
+.component-row.status-validado .component-thumb {
+  width: 61px;
+  height: 61px;
+  border-radius: 8px;
+}
+
+.component-row.status-validado .component-info {
+  gap: 5px;
+}
+
+.component-row.status-validado .component-name {
+  font-size: 12px;
+}
+
+.component-row.status-validado .status-badge {
+  padding: 2px 7px;
+  font-size: 9.6px;
+  gap: 4px;
+}
+
+.component-row.status-validado .status-badge .status-badge-icon,
+.component-row.status-validado .status-badge > svg:first-child {
+  width: 12px;
+  height: 12px;
+}
+
+.component-row.status-validado .entry-date-btn {
+  font-size: 9.5px;
+  min-height: 30px;
+}
+
+.component-row.status-validado .chevron-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.sparkle-star {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+  transform-origin: center center;
+  animation: validado-sparkle 2s ease-in-out infinite;
+}
+
+.sparkle-1 {
+  width: 10px;
+  height: 10px;
+  top: -5px;
+  left: -4px;
+  color: #22C55E;
+  animation-delay: 0s;
+}
+
+.sparkle-2 {
+  width: 11px;
+  height: 11px;
+  top: -6px;
+  right: -5px;
+  color: #FACC15;
+  animation-delay: 0.66s;
+}
+
+.sparkle-3 {
+  width: 8px;
+  height: 8px;
+  bottom: -4px;
+  right: -3px;
+  color: #22C55E;
+  animation-delay: 1.32s;
+}
+
+@keyframes validado-twinkle {
+  0%, 76%, 100% {
+    opacity: 1;
+    background: var(--validado-bg);
+    border-color: var(--validado-border);
+  }
+  20% {
+    opacity: 0.86;
+    background: #BBF7D0;
+    border-color: #22C55E;
+  }
+  40% {
+    opacity: 1;
+    background: var(--validado-bg);
+    border-color: var(--validado-border);
+  }
+  58% {
+    opacity: 0.91;
+    background: #BBF7D0;
+    border-color: #22C55E;
+  }
+}
+
+@keyframes validado-sparkle {
+  0%, 55%, 100% {
+    opacity: 0.12;
+    transform: scale(0.42) rotate(-12deg);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.2) rotate(14deg);
+  }
 }
 
 .status-no-revisado .status-strip { background: var(--no-revisado-main); }

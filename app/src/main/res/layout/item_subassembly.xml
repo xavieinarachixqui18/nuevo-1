@@ -13,6 +13,7 @@
     android:orientation="vertical">
 
     <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/layoutRowContent"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:clipChildren="false"
@@ -111,6 +112,43 @@
                 android:textStyle="bold"
                 tools:text="VALIDADO" />
         </LinearLayout>
+
+        <!-- Acceptance Sparkle Stars around VALIDADO badge -->
+        <ImageView
+            android:id="@+id/ivSparkleOne"
+            android:layout_width="11dp"
+            android:layout_height="11dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_sparkle_star"
+            android:translationX="-5dp"
+            android:translationY="-5dp"
+            android:visibility="gone"
+            app:layout_constraintStart_toStartOf="@id/layoutStatusBadge"
+            app:layout_constraintTop_toTopOf="@id/layoutStatusBadge" />
+
+        <ImageView
+            android:id="@+id/ivSparkleTwo"
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_sparkle_star"
+            android:translationX="6dp"
+            android:translationY="-6dp"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="@id/layoutStatusBadge"
+            app:layout_constraintTop_toTopOf="@id/layoutStatusBadge" />
+
+        <ImageView
+            android:id="@+id/ivSparkleThree"
+            android:layout_width="9dp"
+            android:layout_height="9dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_sparkle_star"
+            android:translationX="5dp"
+            android:translationY="4dp"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="@id/layoutStatusBadge"
+            app:layout_constraintEnd_toEndOf="@id/layoutStatusBadge" />
 
         <LinearLayout
             android:id="@+id/layoutEntryDateTrigger"

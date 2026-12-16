@@ -61,6 +61,8 @@ class MainActivity : AppCompatActivity() {
     private var updateDialog: AlertDialog? = null
     private var detenidoPillAnimator: ValueAnimator? = null
     private var detenidoPillDrawable: GradientDrawable? = null
+    private var validadoPillAnimator: ValueAnimator? = null
+    private var validadoPillDrawable: GradientDrawable? = null
 
     private var renderedYears: List<Int> = emptyList()
     private var renderedMonths: List<MonthInfo> = emptyList()
@@ -101,12 +103,14 @@ class MainActivity : AppCompatActivity() {
         binding.snowHeaderOverlay.pauseAnimation()
         binding.snowHorseOverlay.pauseAnimation()
         stopDetenidoPillAnimation()
+        stopValidadoPillAnimation()
         musicPlayer.onStop()
         super.onStop()
     }
 
     override fun onDestroy() {
         stopDetenidoPillAnimation()
+        stopValidadoPillAnimation()
         updateDialog?.dismiss()
         updateDialog = null
         musicPlayer.release()
@@ -215,7 +219,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun styleSummaryPills() {
-        tintSummaryPill(
+        validadoPillDrawable = tintSummaryPill(
             binding.tvCountValidado,
             R.color.status_validado_bg,
             R.color.status_validado_border,
@@ -299,6 +303,52 @@ class MainActivity : AppCompatActivity() {
         detenidoPillAnimator = null
         binding.tvCountDetenido.scaleX = 1f
         binding.tvCountDetenido.scaleY = 1f
+    }
+
+    private fun updateValidadoPillAnimation(active: Boolean) {
+        if (!active) {
+            stopValidadoPillAnimation()
+            val density = resources.displayMetrics.density
+            val strokePx = (1f * density).toInt().coerceAtLeast(1)
+            validadoPillDrawable?.apply {
+                setColor(ContextCompat.getColor(this@MainActivity, R.color.status_validado_bg))
+                setStroke(strokePx, ContextCompat.getColor(this@MainActivity, R.color.status_validado_border))
+            }
+            binding.tvCountValidado.alpha = 1f
+            return
+        }
+
+        if (validadoPillAnimator?.isRunning == true) return
+        val drawable = validadoPillDrawable ?: return
+        val density = resources.displayMetrics.density
+        val strokePx = (1f * density).toInt().coerceAtLeast(1)
+
+        val baseBg = ContextCompat.getColor(this, R.color.status_validado_bg)
+        val twinkleBg = ContextCompat.getColor(this, R.color.status_validado_twinkle_bg)
+        val baseBorder = ContextCompat.getColor(this, R.color.status_validado_border)
+        val twinkleBorder = ContextCompat.getColor(this, R.color.status_validado_twinkle_border)
+
+        val evaluator = ArgbEvaluator()
+        validadoPillAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 2000L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.RESTART
+            interpolator = LinearInterpolator()
+            addUpdateListener { animator ->
+                val phase = animator.animatedValue as Float
+                val (pulse, alpha) = SubassemblyAdapter.evaluateValidadoTwinkle(phase)
+                drawable.setColor(evaluator.evaluate(pulse, baseBg, twinkleBg) as Int)
+                drawable.setStroke(strokePx, evaluator.evaluate(pulse, baseBorder, twinkleBorder) as Int)
+                binding.tvCountValidado.alpha = alpha
+            }
+            start()
+        }
+    }
+
+    private fun stopValidadoPillAnimation() {
+        validadoPillAnimator?.cancel()
+        validadoPillAnimator = null
+        binding.tvCountValidado.alpha = 1f
     }
 
     private fun observeUiState() {
@@ -429,8 +479,10 @@ class MainActivity : AppCompatActivity() {
             binding.tvCountValidado.text = "${state.validadoCount} V"
             binding.tvCountNoRevisado.text = "${state.noRevisadoCount} NR"
             binding.tvCountDetenido.text = "${state.detenidoCount} D"
+            updateValidadoPillAnimation(state.validadoCount > 0 && state.filteredComponents.isNotEmpty())
             updateDetenidoPillAnimation(state.detenidoCount > 0 && state.filteredComponents.isNotEmpty())
         } else {
+            updateValidadoPillAnimation(false)
             updateDetenidoPillAnimation(false)
         }
 

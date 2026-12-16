@@ -36,11 +36,15 @@
     <color name="powerapps_refresh_stroke">#450A0A</color>
 
     <!-- Validation Status Colors (Required) -->
-    <!-- VALIDADO = Verde -->
+    <!-- VALIDADO = Verde (pequeños parpadeos con estrellitas de aceptación) -->
     <color name="status_validado_main">#16A34A</color>
     <color name="status_validado_bg">#DCFCE7</color>
     <color name="status_validado_text">#16A34A</color>
     <color name="status_validado_border">#86EFAC</color>
+    <color name="status_validado_twinkle_bg">#BBF7D0</color>
+    <color name="status_validado_twinkle_border">#22C55E</color>
+    <color name="status_validado_sparkle_green">#22C55E</color>
+    <color name="status_validado_sparkle_gold">#FACC15</color>
 
     <!-- NO REVISADO = Azul -->
     <color name="status_no_revisado_main">#2563EB</color>
@@ -48,7 +52,7 @@
     <color name="status_no_revisado_text">#2563EB</color>
     <color name="status_no_revisado_border">#93C5FD</color>
 
-    <!-- DETENIDO DIMENSIONES = Rojo (palpita a Amarillo y regresa a Rojo) -->
+    <!-- DETENIDO = Rojo (palpita a Amarillo y regresa a Rojo) -->
     <color name="status_detenido_main">#DC2626</color>
     <color name="status_detenido_bg">#FEE2E2</color>
     <color name="status_detenido_text">#DC2626</color>

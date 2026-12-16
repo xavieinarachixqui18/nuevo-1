@@ -68,7 +68,7 @@ function parseStatus(rawStatus) {
     return { status: "NO_REVISADO", label: "NO REVISADO" };
   }
   if (normalized === "DETENIDO" || normalized === "DETENIDO DIMENSIONES") {
-    return { status: "DETENIDO", label: "DETENIDO DIMENSIONES" };
+    return { status: "DETENIDO", label: "DETENIDO" };
   }
   return { status: "OTRO", label: rawUpper };
 }
@@ -283,7 +283,7 @@ function loadCachedData() {
         reparsed.status !== "OTRO"
           ? reparsed.label
           : finalStatus === "DETENIDO"
-          ? "DETENIDO DIMENSIONES"
+          ? "DETENIDO"
           : item.statusLabel;
       const trimmedEntryDate = typeof item.entryDate === "string" ? item.entryDate.trim() : "";
       const rawHistory = Array.isArray(item.statusHistory) ? item.statusHistory : [];
@@ -297,7 +297,7 @@ function loadCachedData() {
             repEntry.status !== "OTRO"
               ? repEntry.label
               : finalEntryStatus === "DETENIDO"
-              ? "DETENIDO DIMENSIONES"
+              ? "DETENIDO"
               : entry.statusLabel;
           return {
             status: finalEntryStatus,
@@ -681,8 +681,10 @@ function render() {
     dom.countValidado.textContent = `${vCount} V`;
     dom.countNoRevisado.textContent = `${nrCount} NR`;
     dom.countDetenido.textContent = `${dCount} D`;
+    dom.countValidado.classList.toggle("is-active", vCount > 0);
     dom.countDetenido.classList.toggle("is-active", dCount > 0);
   } else {
+    dom.countValidado.classList.remove("is-active");
     dom.countDetenido.classList.remove("is-active");
   }
 
@@ -751,10 +753,20 @@ function renderComponentsList(components) {
 
     const badge = document.createElement("div");
     badge.className = "status-badge";
-    badge.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${meta.iconPath}"/></svg>`;
+    badge.innerHTML = `<svg class="status-badge-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${meta.iconPath}"/></svg>`;
     const badgeText = document.createElement("span");
     badgeText.textContent = item.statusLabel;
     badge.appendChild(badgeText);
+    if (item.status === "VALIDADO") {
+      ["sparkle-1", "sparkle-2", "sparkle-3"].forEach((sparkleClass) => {
+        const star = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        star.setAttribute("viewBox", "0 0 24 24");
+        star.setAttribute("aria-hidden", "true");
+        star.setAttribute("class", `sparkle-star ${sparkleClass}`);
+        star.innerHTML = '<path fill="currentColor" d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z"/>';
+        badge.appendChild(star);
+      });
+    }
     statusRow.appendChild(badge);
 
     const itemKey = item.historyKey || item.id;

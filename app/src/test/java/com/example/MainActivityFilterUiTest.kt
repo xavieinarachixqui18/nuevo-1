@@ -142,16 +142,26 @@ class MainActivityFilterUiTest {
             android.view.View.MeasureSpec.makeMeasureSpec(1920, android.view.View.MeasureSpec.AT_MOST),
         )
         recyclerView.layout(0, 0, 1080, 1920)
-        val firstRowDate = recyclerView.findViewHolderForAdapterPosition(0)
-            ?.itemView
-            ?.findViewById<android.widget.TextView>(R.id.tvEntryDate)
-        val secondRowDate = recyclerView.findViewHolderForAdapterPosition(1)
-            ?.itemView
-            ?.findViewById<android.widget.TextView>(R.id.tvEntryDate)
+        val firstHolder = recyclerView.findViewHolderForAdapterPosition(0)
+        val secondHolder = recyclerView.findViewHolderForAdapterPosition(1)
+        val firstRowDate = firstHolder?.itemView?.findViewById<android.widget.TextView>(R.id.tvEntryDate)
+        val secondRowDate = secondHolder?.itemView?.findViewById<android.widget.TextView>(R.id.tvEntryDate)
         assertEquals(android.view.View.VISIBLE, firstRowDate?.visibility)
         assertEquals("09/12/2026 12:18", firstRowDate?.text?.toString())
         assertEquals(android.view.View.VISIBLE, secondRowDate?.visibility)
         assertEquals("09/12/2026 12:18", secondRowDate?.text?.toString())
+
+        val firstImage = firstHolder?.itemView?.findViewById<android.view.View>(R.id.ivComponentImage)
+        val secondImage = secondHolder?.itemView?.findViewById<android.view.View>(R.id.ivComponentImage)
+        assertTrue((firstImage?.width ?: 0) < (secondImage?.width ?: 0))
+        assertEquals(
+            android.view.View.VISIBLE,
+            firstHolder?.itemView?.findViewById<android.view.View>(R.id.ivSparkleOne)?.visibility,
+        )
+        assertEquals(
+            android.view.View.GONE,
+            secondHolder?.itemView?.findViewById<android.view.View>(R.id.ivSparkleOne)?.visibility,
+        )
 
         // 4. Cambiar Mes a Noviembre -> reinicia Prototipo y Cliente
         val novPos = (0 until dropdownMonth.adapter.count)

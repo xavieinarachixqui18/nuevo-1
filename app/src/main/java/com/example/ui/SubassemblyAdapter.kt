@@ -4,11 +4,14 @@ import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.LinearInterpolator
+import android.widget.ImageView
 import androidx.core.content.ContextCompat
+import kotlin.math.roundToInt
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -42,16 +45,16 @@ class SubassemblyAdapter(
 
     override fun onViewAttachedToWindow(holder: SubassemblyViewHolder) {
         super.onViewAttachedToWindow(holder)
-        holder.startHeartbeatIfNeeded()
+        holder.startStatusAnimationIfNeeded()
     }
 
     override fun onViewDetachedFromWindow(holder: SubassemblyViewHolder) {
-        holder.stopHeartbeat()
+        holder.stopStatusAnimation()
         super.onViewDetachedFromWindow(holder)
     }
 
     override fun onViewRecycled(holder: SubassemblyViewHolder) {
-        holder.stopHeartbeat()
+        holder.stopStatusAnimation()
         super.onViewRecycled(holder)
     }
 
@@ -62,13 +65,14 @@ class SubassemblyAdapter(
     ) : RecyclerView.ViewHolder(binding.root) {
 
         private var boundStatus: ValidationStatus? = null
-        private var heartbeatAnimator: ValueAnimator? = null
+        private var statusAnimator: ValueAnimator? = null
         private var currentPillDrawable: GradientDrawable? = null
 
         fun bind(item: SubassemblyItem) {
-            stopHeartbeat()
+            stopStatusAnimation()
             boundStatus = item.status
             val context = binding.root.context
+            applyRowSizing(isValidado = item.status == ValidationStatus.VALIDADO)
 
             binding.tvComponentName.text = item.componentName
             binding.tvStatusLabel.text = item.statusLabel
@@ -149,10 +153,69 @@ class SubassemblyAdapter(
                 renderHistoryDropdown(context, resolvedHistory, nextExpanded)
             }
 
-            startHeartbeatIfNeeded()
+            startStatusAnimationIfNeeded()
 
             binding.root.setOnClickListener {
                 onItemClick(item)
+            }
+        }
+
+        private fun applyRowSizing(isValidado: Boolean) {
+            val context = binding.root.context
+            val density = context.resources.displayMetrics.density
+            val factor = if (isValidado) 0.8f else 1f
+
+            val vPad = (8f * factor * density).roundToInt()
+            binding.layoutRowContent.minHeight = (88f * factor * density).roundToInt()
+            binding.layoutRowContent.setPadding(
+                binding.layoutRowContent.paddingLeft,
+                vPad,
+                binding.layoutRowContent.paddingRight,
+                vPad,
+            )
+
+            binding.viewStatusStrip.layoutParams = binding.viewStatusStrip.layoutParams.apply {
+                width = (4f * factor * density).roundToInt().coerceAtLeast(3)
+            }
+
+            val imgSize = (76f * factor * density).roundToInt()
+            binding.ivComponentImage.layoutParams = binding.ivComponentImage.layoutParams.apply {
+                width = imgSize
+                height = imgSize
+            }
+
+            binding.tvComponentName.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f * factor)
+            (binding.tvComponentName.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                lp.topMargin = (4f * factor * density).roundToInt()
+                binding.tvComponentName.layoutParams = lp
+            }
+
+            val badgeHPad = (9f * factor * density).roundToInt()
+            val badgeVPad = (3f * factor * density).roundToInt()
+            binding.layoutStatusBadge.setPadding(badgeHPad, badgeVPad, badgeHPad, badgeVPad)
+            (binding.layoutStatusBadge.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                lp.topMargin = (8f * factor * density).roundToInt()
+                binding.layoutStatusBadge.layoutParams = lp
+            }
+
+            val statusIconSize = (15f * factor * density).roundToInt()
+            (binding.ivStatusIcon.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+                lp.width = statusIconSize
+                lp.height = statusIconSize
+                lp.marginEnd = (5f * factor * density).roundToInt()
+                binding.ivStatusIcon.layoutParams = lp
+            }
+
+            binding.tvStatusLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * factor)
+            binding.tvEntryDate.setTextSize(
+                TypedValue.COMPLEX_UNIT_SP,
+                if (isValidado) 9.5f else 11f,
+            )
+
+            val chevronSize = (20f * factor * density).roundToInt()
+            binding.ivChevron.layoutParams = binding.ivChevron.layoutParams.apply {
+                width = chevronSize
+                height = chevronSize
             }
         }
 
@@ -198,9 +261,17 @@ class SubassemblyAdapter(
             }
         }
 
-        fun startHeartbeatIfNeeded() {
-            if (boundStatus != ValidationStatus.DETENIDO) return
-            if (heartbeatAnimator?.isRunning == true) return
+        fun startStatusAnimationIfNeeded() {
+            when (boundStatus) {
+                ValidationStatus.DETENIDO -> startDetenidoHeartbeat()
+                ValidationStatus.VALIDADO -> startValidadoSparkleBlink()
+                else -> hideSparkleStars()
+            }
+        }
+
+        private fun startDetenidoHeartbeat() {
+            hideSparkleStars()
+            if (statusAnimator?.isRunning == true) return
             val pillDrawable = currentPillDrawable ?: return
             val context = binding.root.context
             val density = context.resources.displayMetrics.density
@@ -217,7 +288,7 @@ class SubassemblyAdapter(
             val yellowBorder = ContextCompat.getColor(context, R.color.status_detenido_pulse_yellow_border)
 
             val evaluator = ArgbEvaluator()
-            heartbeatAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            statusAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = 1200L
                 repeatCount = ValueAnimator.INFINITE
                 repeatMode = ValueAnimator.RESTART
@@ -243,12 +314,79 @@ class SubassemblyAdapter(
             }
         }
 
-        fun stopHeartbeat() {
-            heartbeatAnimator?.cancel()
-            heartbeatAnimator = null
+        private fun startValidadoSparkleBlink() {
+            if (statusAnimator?.isRunning == true) return
+            val pillDrawable = currentPillDrawable ?: return
+            val context = binding.root.context
+            val density = context.resources.displayMetrics.density
+            val strokePx = (1f * density).toInt().coerceAtLeast(1)
+
+            val baseBg = ContextCompat.getColor(context, R.color.status_validado_bg)
+            val twinkleBg = ContextCompat.getColor(context, R.color.status_validado_twinkle_bg)
+            val baseBorder = ContextCompat.getColor(context, R.color.status_validado_border)
+            val twinkleBorder = ContextCompat.getColor(context, R.color.status_validado_twinkle_border)
+
+            val greenStarColor = ContextCompat.getColor(context, R.color.status_validado_sparkle_green)
+            val goldStarColor = ContextCompat.getColor(context, R.color.status_validado_sparkle_gold)
+
+            binding.ivSparkleOne.setColorFilter(greenStarColor)
+            binding.ivSparkleTwo.setColorFilter(goldStarColor)
+            binding.ivSparkleThree.setColorFilter(greenStarColor)
+            binding.ivSparkleOne.visibility = View.VISIBLE
+            binding.ivSparkleTwo.visibility = View.VISIBLE
+            binding.ivSparkleThree.visibility = View.VISIBLE
+
+            val evaluator = ArgbEvaluator()
+            statusAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 2000L
+                repeatCount = ValueAnimator.INFINITE
+                repeatMode = ValueAnimator.RESTART
+                interpolator = LinearInterpolator()
+                addUpdateListener { animator ->
+                    val phase = animator.animatedValue as Float
+                    val (pulse, badgeAlpha) = evaluateValidadoTwinkle(phase)
+
+                    val bgColor = evaluator.evaluate(pulse, baseBg, twinkleBg) as Int
+                    val borderColor = evaluator.evaluate(pulse, baseBorder, twinkleBorder) as Int
+                    pillDrawable.setColor(bgColor)
+                    pillDrawable.setStroke(strokePx, borderColor)
+                    binding.layoutStatusBadge.alpha = badgeAlpha
+
+                    applyStarState(binding.ivSparkleOne, evaluateStarBlink(phase, 0f))
+                    applyStarState(binding.ivSparkleTwo, evaluateStarBlink(phase, 0.33f))
+                    applyStarState(binding.ivSparkleThree, evaluateStarBlink(phase, 0.66f))
+                }
+                start()
+            }
+        }
+
+        private fun applyStarState(star: ImageView, state: Pair<Float, Float>) {
+            val (alpha, scale) = state
+            star.alpha = alpha
+            star.scaleX = scale
+            star.scaleY = scale
+            star.rotation = -14f + 28f * alpha
+        }
+
+        private fun hideSparkleStars() {
+            listOf(binding.ivSparkleOne, binding.ivSparkleTwo, binding.ivSparkleThree).forEach { star ->
+                star.visibility = View.GONE
+                star.alpha = 1f
+                star.scaleX = 1f
+                star.scaleY = 1f
+                star.rotation = 0f
+                star.clearColorFilter()
+            }
+        }
+
+        fun stopStatusAnimation() {
+            statusAnimator?.cancel()
+            statusAnimator = null
             binding.layoutStatusBadge.scaleX = 1f
             binding.layoutStatusBadge.scaleY = 1f
+            binding.layoutStatusBadge.alpha = 1f
             binding.ivStatusIcon.clearColorFilter()
+            hideSparkleStars()
         }
     }
 
@@ -330,6 +468,31 @@ class SubassemblyAdapter(
 
                 else -> 0f to 1f
             }
+        }
+
+        fun evaluateValidadoTwinkle(phase: Float): Pair<Float, Float> {
+            val p = phase.coerceIn(0f, 1f)
+            val pulse = when {
+                p < 0.20f -> smoothStep(p / 0.20f)
+                p < 0.40f -> 1f - smoothStep((p - 0.20f) / 0.20f)
+                p < 0.58f -> 0.65f * smoothStep((p - 0.40f) / 0.18f)
+                p < 0.76f -> 0.65f * (1f - smoothStep((p - 0.58f) / 0.18f))
+                else -> 0f
+            }
+            val badgeAlpha = 1f - 0.14f * pulse
+            return pulse to badgeAlpha
+        }
+
+        fun evaluateStarBlink(phase: Float, offset: Float = 0f): Pair<Float, Float> {
+            val p = ((phase + offset) % 1f + 1f) % 1f
+            val wave = when {
+                p < 0.25f -> smoothStep(p / 0.25f)
+                p < 0.55f -> 1f - smoothStep((p - 0.25f) / 0.30f)
+                else -> 0f
+            }
+            val alpha = 0.12f + 0.88f * wave
+            val scale = 0.42f + 0.78f * wave
+            return alpha to scale
         }
 
         private fun smoothStep(t: Float): Float {
