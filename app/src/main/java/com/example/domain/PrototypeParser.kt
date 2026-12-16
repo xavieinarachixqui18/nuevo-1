@@ -46,7 +46,8 @@ data class SubassemblyItem(
 data class DetainedPrototypeSummary(
     val prototypeCode: String,
     val month: MonthInfo,
-    val detainedCount: Int,
+    val detainedComponents: List<String>,
+    val detainedCount: Int = detainedComponents.size,
 )
 
 data class MonthlyDetainedSummary(
@@ -159,12 +160,9 @@ object PrototypeParser {
         items: List<SubassemblyItem>,
         year: Int?,
     ): List<MonthlyDetainedSummary> {
-        val months = allMonths()
-        if (year == null) {
-            return months.map { MonthlyDetainedSummary(month = it, detainedPrototypes = emptyList()) }
-        }
+        if (year == null) return emptyList()
         val yearItems = items.filter { it.year == year && it.status == ValidationStatus.DETENIDO }
-        return months.map { month ->
+        return allMonths().mapNotNull { month ->
             val prototypes = yearItems
                 .filter { it.month.code == month.code }
                 .groupBy { it.prototypeCode }
@@ -172,6 +170,7 @@ object PrototypeParser {
                     DetainedPrototypeSummary(
                         prototypeCode = code,
                         month = month,
+                        detainedComponents = list.map { it.componentName },
                         detainedCount = list.size,
                     )
                 }
@@ -181,10 +180,14 @@ object PrototypeParser {
                         { it.prototypeCode },
                     ),
                 )
-            MonthlyDetainedSummary(
-                month = month,
-                detainedPrototypes = prototypes,
-            )
+            if (prototypes.isEmpty()) {
+                null
+            } else {
+                MonthlyDetainedSummary(
+                    month = month,
+                    detainedPrototypes = prototypes,
+                )
+            }
         }
     }
 

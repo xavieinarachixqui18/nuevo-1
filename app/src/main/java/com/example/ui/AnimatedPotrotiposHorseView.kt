@@ -162,11 +162,23 @@ class AnimatedPotrotiposHorseView @JvmOverloads constructor(
     private fun updateMeshVertices() {
         if (drawWidth <= 0f || drawHeight <= 0f) return
         val headAngle = evaluateHeadAngleRad(elapsedSec)
+        val frontLook = evaluateFrontLookFactor(elapsedSec)
+        val upperLegAngle = evaluateFrontLegAngleRad(elapsedSec, isUpperLeg = true)
+        val lowerLegAngle = evaluateFrontLegAngleRad(elapsedSec, isUpperLeg = false)
         val gust = 0.72f + 0.28f * sin(elapsedSec * 0.9f)
-        val pivotX = drawLeft + 0.375f * drawWidth
-        val pivotY = drawTop + 0.305f * drawHeight
-        val cosA = cos(headAngle)
-        val sinA = sin(headAngle)
+
+        val headPivotX = drawLeft + 0.365f * drawWidth
+        val headPivotY = drawTop + 0.305f * drawHeight
+        val frontCenterX = drawLeft + 0.348f * drawWidth
+        val cosH = cos(headAngle)
+        val sinH = sin(headAngle)
+
+        val legPivotX = drawLeft + 0.365f * drawWidth
+        val legPivotY = drawTop + 0.425f * drawHeight
+        val cosUpperL = cos(upperLegAngle)
+        val sinUpperL = sin(upperLegAngle)
+        val cosLowerL = cos(lowerLegAngle)
+        val sinLowerL = sin(lowerLegAngle)
 
         var idx = 0
         for (row in 0..MESH_ROWS) {
@@ -179,18 +191,41 @@ class AnimatedPotrotiposHorseView @JvmOverloads constructor(
                 var x = baseX
                 var y = baseY
 
-                // 1. Movimiento suave y ocasional de la cabeza alrededor de la base del cuello
+                // 1. Cabeza: mira al frente cada 10s + suave movimiento de relincho/asentimiento
                 val headW = headWeight(u, v)
-                if (headW > 0.001f && headAngle != 0f) {
-                    val rx = x - pivotX
-                    val ry = y - pivotY
-                    val rotX = pivotX + rx * cosA - ry * sinA
-                    val rotY = pivotY + rx * sinA + ry * cosA
-                    x += (rotX - x) * headW
-                    y += (rotY - y) * headW
+                if (headW > 0.001f) {
+                    if (frontLook > 0.001f) {
+                        val dxToFront = (frontCenterX - x) * 0.34f * frontLook
+                        val verticalSquash = (0.18f - v) * drawHeight * 0.055f * frontLook
+                        val muzzleDrop = ((0.35f - u).coerceAtLeast(0f) / 0.13f) * drawHeight * 0.022f * frontLook
+                        x += dxToFront * headW
+                        y += (muzzleDrop - verticalSquash) * headW
+                    }
+                    if (headAngle != 0f) {
+                        val rx = x - headPivotX
+                        val ry = y - headPivotY
+                        val rotX = headPivotX + rx * cosH - ry * sinH
+                        val rotY = headPivotY + rx * sinH + ry * cosH
+                        x += (rotX - x) * headW
+                        y += (rotY - y) * headW
+                    }
                 }
 
-                // 2. Cabellera / crines ondeando como dulce seda al viento
+                // 2. Patas delanteras moviéndose como relinchando (sin tocar texto POTROTIPOS)
+                val legW = frontLegWeight(u, v)
+                if (legW > 0.001f) {
+                    val upperBlend = 1f - smoothStep((v - 0.44f) / 0.10f)
+                    val cosL = cosUpperL * upperBlend + cosLowerL * (1f - upperBlend)
+                    val sinL = sinUpperL * upperBlend + sinLowerL * (1f - upperBlend)
+                    val rx = x - legPivotX
+                    val ry = y - legPivotY
+                    val rotX = legPivotX + rx * cosL - ry * sinL
+                    val rotY = legPivotY + rx * sinL + ry * cosL
+                    x += (rotX - x) * legW
+                    y += (rotY - y) * legW
+                }
+
+                // 3. Cabellera / crines ondeando como dulce seda al viento
                 val maneW = maneWeight(u, v)
                 if (maneW > 0.001f) {
                     val wave1 = sin(u * 14f - elapsedSec * 3.0f + v * 5.2f)
@@ -200,7 +235,7 @@ class AnimatedPotrotiposHorseView @JvmOverloads constructor(
                     y += maneW * gust * (drawHeight * 0.023f * wave1 + drawHeight * 0.010f * wave2)
                 }
 
-                // 3. Cola ondeando suavemente como seda
+                // 4. Cola ondeando suavemente como seda
                 val tailW = tailWeight(u, v)
                 if (tailW > 0.001f) {
                     val wave1 = sin(u * 13f - elapsedSec * 2.7f + v * 6.0f)
@@ -256,7 +291,40 @@ class AnimatedPotrotiposHorseView @JvmOverloads constructor(
             val p = (cycle / 1.85f).coerceIn(0f, 1f)
             val env = sin(PI * p).toFloat()
             val gesture = sin(PI * 2.0 * p).toFloat()
-            return 0.068f * env * (0.55f + 0.45f * gesture)
+            return 0.072f * env * (0.55f + 0.45f * gesture)
+        }
+
+        /**
+         * Cada 10 segundos gira la cabeza suavemente hacia el frente (como mirando al usuario)
+         * durante ~2.6 segundos y vuelve a su perfil original.
+         */
+        fun evaluateFrontLookFactor(tSec: Float): Float {
+            val cycle = ((tSec % 10.0f) + 10.0f) % 10.0f
+            if (cycle > 2.6f) return 0f
+            return when {
+                cycle < 0.7f -> smoothStep(cycle / 0.7f)
+                cycle < 1.85f -> 1f
+                else -> 1f - smoothStep((cycle - 1.85f) / 0.75f)
+            }
+        }
+
+        /**
+         * Movimiento de patas delanteras como relinchando: doble pataleo enérgico en el aire
+         * con ligero desfase entre la pata delantera elevada y la flexionada.
+         */
+        fun evaluateFrontLegAngleRad(tSec: Float, isUpperLeg: Boolean): Float {
+            val cycle = ((tSec % 3.4f) + 3.4f) % 3.4f
+            if (cycle > 2.1f) {
+                // Suave respiración en reposo
+                val idlePhase = if (isUpperLeg) tSec * 2.1f else tSec * 2.1f + 0.9f
+                return 0.022f * sin(idlePhase)
+            }
+            val p = (cycle / 2.1f).coerceIn(0f, 1f)
+            val env = sin(PI * p).toFloat()
+            val phaseShift = if (isUpperLeg) 0.0 else 0.75
+            val kick = sin(PI * 4.0 * p - phaseShift).toFloat()
+            val lift = if (isUpperLeg) 0.145f else 0.115f
+            return lift * env * (0.45f + 0.55f * kick)
         }
 
         fun headWeight(u: Float, v: Float): Float {
@@ -266,6 +334,15 @@ class AnimatedPotrotiposHorseView @JvmOverloads constructor(
             val topFade = smoothStep((v - 0.04f) / 0.05f)
             val bottomFade = 1f - smoothStep((v - 0.27f) / 0.07f)
             return leftFade * rightFade * topFade * bottomFade
+        }
+
+        fun frontLegWeight(u: Float, v: Float): Float {
+            if (u < 0.12f || u > 0.385f || v < 0.35f || v > 0.665f) return 0f
+            val leftFade = smoothStep((u - 0.12f) / 0.05f)
+            val shoulderFade = 1f - smoothStep((u - 0.315f) / 0.07f)
+            val topFade = smoothStep((v - 0.35f) / 0.05f)
+            val bottomFade = 1f - smoothStep((v - 0.605f) / 0.06f)
+            return leftFade * shoulderFade * topFade * bottomFade
         }
 
         fun maneWeight(u: Float, v: Float): Float {

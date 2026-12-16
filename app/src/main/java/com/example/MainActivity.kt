@@ -643,14 +643,22 @@ class MainActivity : AppCompatActivity() {
         binding.tvDetalleYearBanner.text = yearText
 
         val totalDetainedPrototypes = summary.sumOf { it.detainedPrototypes.size }
-        binding.tvDetalleTotalSummary.text =
-            getString(R.string.detail_total_format, totalDetainedPrototypes)
+        val totalDetainedSubassemblies = summary.sumOf { monthRow ->
+            monthRow.detainedPrototypes.sumOf { it.detainedCount }
+        }
+        binding.tvDetalleTotalSummary.text = getString(
+            R.string.detail_total_format,
+            totalDetainedPrototypes,
+            totalDetainedSubassemblies,
+        )
 
         val density = resources.displayMetrics.density
         val strokePx = (1f * density).toInt().coerceAtLeast(1)
         val chipBgColor = ContextCompat.getColor(this, R.color.status_detenido_bg)
         val chipBorderColor = ContextCompat.getColor(this, R.color.status_detenido_border)
+        val cardBorderColor = ContextCompat.getColor(this, R.color.md_theme_outlineVariant)
 
+        binding.tvDetalleEmptyYear.visibility = if (summary.isEmpty()) View.VISIBLE else View.GONE
         binding.layoutDetalleMonthsList.removeAllViews()
         for (monthSummary in summary) {
             val rowBinding = ItemDetalleMonthRowBinding.inflate(
@@ -659,42 +667,42 @@ class MainActivity : AppCompatActivity() {
                 false,
             )
             rowBinding.tvMonthName.text = monthSummary.month.name.uppercase()
+            rowBinding.llMonthPrototypes.removeAllViews()
 
-            if (monthSummary.detainedPrototypes.isEmpty()) {
-                rowBinding.chipGroupPrototypes.visibility = View.GONE
-                rowBinding.tvNoDetained.visibility = View.VISIBLE
-            } else {
-                rowBinding.tvNoDetained.visibility = View.GONE
-                rowBinding.chipGroupPrototypes.visibility = View.VISIBLE
-                rowBinding.chipGroupPrototypes.removeAllViews()
-
-                for (protoSummary in monthSummary.detainedPrototypes) {
-                    val chipBinding = ItemDetallePrototypeChipBinding.inflate(
-                        layoutInflater,
-                        rowBinding.chipGroupPrototypes,
-                        false,
-                    )
-                    chipBinding.pillDetalleChip.background = GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = 999f * density
-                        setColor(chipBgColor)
-                        setStroke(strokePx, chipBorderColor)
-                    }
-                    chipBinding.tvPrototypeCodeChip.text = protoSummary.prototypeCode
-                    chipBinding.root.contentDescription =
-                        "${protoSummary.prototypeCode} ${getString(R.string.status_detenido)}"
-                    chipBinding.root.setOnClickListener {
-                        if (detailYear != null) {
-                            viewModel.selectPrototypeFromDetail(
-                                year = detailYear,
-                                month = protoSummary.month,
-                                prototypeCode = protoSummary.prototypeCode,
-                            )
-                            closeDetalleScreen()
-                        }
-                    }
-                    rowBinding.chipGroupPrototypes.addView(chipBinding.root)
+            for (protoSummary in monthSummary.detainedPrototypes) {
+                val chipBinding = ItemDetallePrototypeChipBinding.inflate(
+                    layoutInflater,
+                    rowBinding.llMonthPrototypes,
+                    false,
+                )
+                chipBinding.root.background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 10f * density
+                    setColor(Color.WHITE)
+                    setStroke(strokePx, cardBorderColor)
                 }
+                chipBinding.pillDetalleChip.background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 999f * density
+                    setColor(chipBgColor)
+                    setStroke(strokePx, chipBorderColor)
+                }
+                chipBinding.tvPrototypeCodeChip.text = protoSummary.prototypeCode
+                chipBinding.tvDetainedSubassemblies.text =
+                    protoSummary.detainedComponents.joinToString("\n") { "• $it" }
+                chipBinding.root.contentDescription =
+                    "${protoSummary.prototypeCode} ${getString(R.string.status_detenido)}: ${protoSummary.detainedComponents.joinToString(", ")}"
+                chipBinding.root.setOnClickListener {
+                    if (detailYear != null) {
+                        viewModel.selectPrototypeFromDetail(
+                            year = detailYear,
+                            month = protoSummary.month,
+                            prototypeCode = protoSummary.prototypeCode,
+                        )
+                        closeDetalleScreen()
+                    }
+                }
+                rowBinding.llMonthPrototypes.addView(chipBinding.root)
             }
 
             binding.layoutDetalleMonthsList.addView(rowBinding.root)

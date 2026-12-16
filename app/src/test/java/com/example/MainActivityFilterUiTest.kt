@@ -219,7 +219,7 @@ class MainActivityFilterUiTest {
     }
 
     @Test
-    fun `clicking DETALLE shows selected year and consecutive detained prototypes by month and closes on back`() {
+    fun `clicking RESUMEN shows selected year, only months with detained items, and detained subassemblies`() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
         shadowOf(Looper.getMainLooper()).idle()
@@ -236,11 +236,12 @@ class MainActivityFilterUiTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         val detalleContainer = activity.findViewById<android.view.View>(R.id.detalleScreenContainer)
-        val btnDetalle = activity.findViewById<android.view.View>(R.id.btnDetalle)
+        val btnDetalle = activity.findViewById<android.widget.Button>(R.id.btnDetalle)
         val btnDetalleBack = activity.findViewById<android.view.View>(R.id.btnDetalleBack)
         val tvDetalleYearBanner = activity.findViewById<android.widget.TextView>(R.id.tvDetalleYearBanner)
         val layoutDetalleMonthsList = activity.findViewById<android.widget.LinearLayout>(R.id.layoutDetalleMonthsList)
 
+        assertEquals("RESUMEN", btnDetalle.text.toString())
         assertEquals(android.view.View.GONE, detalleContainer.visibility)
 
         btnDetalle.performClick()
@@ -248,13 +249,24 @@ class MainActivityFilterUiTest {
 
         assertEquals(android.view.View.VISIBLE, detalleContainer.visibility)
         assertEquals("AÑO 2026", tvDetalleYearBanner.text.toString())
-        assertEquals(12, layoutDetalleMonthsList.childCount)
+        assertEquals(1, layoutDetalleMonthsList.childCount)
 
-        val decemberRow = layoutDetalleMonthsList.getChildAt(11)
-        val decChipGroup = decemberRow.findViewById<com.google.android.material.chip.ChipGroup>(R.id.chipGroupPrototypes)
-        assertEquals(1, decChipGroup.childCount)
-        val chipText = decChipGroup.getChildAt(0).findViewById<android.widget.TextView>(R.id.tvPrototypeCodeChip)
-        assertEquals("PR26-003DC", chipText.text.toString())
+        val decemberRow = layoutDetalleMonthsList.getChildAt(0)
+        assertEquals(
+            "DICIEMBRE",
+            decemberRow.findViewById<android.widget.TextView>(R.id.tvMonthName).text.toString(),
+        )
+        val protosContainer = decemberRow.findViewById<android.widget.LinearLayout>(R.id.llMonthPrototypes)
+        assertEquals(1, protosContainer.childCount)
+        val protoCard = protosContainer.getChildAt(0)
+        assertEquals(
+            "PR26-003DC",
+            protoCard.findViewById<android.widget.TextView>(R.id.tvPrototypeCodeChip).text.toString(),
+        )
+        assertTrue(
+            protoCard.findViewById<android.widget.TextView>(R.id.tvDetainedSubassemblies).text.toString()
+                .contains("VALVULA"),
+        )
 
         btnDetalleBack.performClick()
         shadowOf(Looper.getMainLooper()).idle()

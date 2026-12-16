@@ -52,11 +52,12 @@
     <string name="update_no_releases_yet">Aún no hay versiones publicadas en GitHub Releases (actual: %1$s).</string>
     <string name="update_check_error">No se pudo verificar si hay actualizaciones. Intenta más tarde.</string>
     <string name="update_browser_error">No se encontró un navegador para abrir el enlace de descarga.</string>
-    <string name="action_detail">DETALLE</string>
+    <string name="action_detail">RESUMEN</string>
     <string name="detail_screen_title">RESUMEN DE DETENIDOS</string>
     <string name="detail_year_format">AÑO %1$d</string>
     <string name="detail_no_year">SIN AÑO</string>
     <string name="detail_no_detained">Sin detenidos</string>
-    <string name="detail_total_format">%1$d prototipos con estatus DETENIDO</string>
+    <string name="detail_no_detained_year">No hay prototipos ni subensambles detenidos en este año.</string>
+    <string name="detail_total_format">%1$d prototipos • %2$d subensambles detenidos</string>
     <string name="cd_back">Volver a la pantalla principal</string>
 </resources>

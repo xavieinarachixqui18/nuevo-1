@@ -490,23 +490,27 @@ function extractPrototypeSequence(code) {
 }
 
 function buildMonthlyDetainedSummary(items, year) {
-  if (year == null) {
-    return ALL_MONTHS.map((month) => ({ month, detainedPrototypes: [] }));
-  }
+  if (year == null) return [];
   const yearDetained = (items || []).filter(
     (item) => item.year === year && item.status === "DETENIDO"
   );
-  return ALL_MONTHS.map((month) => {
+  const rows = [];
+  for (const month of ALL_MONTHS) {
     const byProto = new Map();
     for (const item of yearDetained) {
       if (item.month?.code !== month.code) continue;
-      byProto.set(item.prototypeCode, (byProto.get(item.prototypeCode) || 0) + 1);
+      if (!byProto.has(item.prototypeCode)) {
+        byProto.set(item.prototypeCode, []);
+      }
+      byProto.get(item.prototypeCode).push(item.componentName);
     }
+    if (byProto.size === 0) continue;
     const detainedPrototypes = [...byProto.entries()]
-      .map(([prototypeCode, detainedCount]) => ({
+      .map(([prototypeCode, detainedComponents]) => ({
         prototypeCode,
         month,
-        detainedCount,
+        detainedComponents,
+        detainedCount: detainedComponents.length,
       }))
       .sort((a, b) => {
         const seqDiff =
@@ -514,8 +518,9 @@ function buildMonthlyDetainedSummary(items, year) {
           extractPrototypeSequence(b.prototypeCode);
         return seqDiff !== 0 ? seqDiff : a.prototypeCode.localeCompare(b.prototypeCode);
       });
-    return { month, detainedPrototypes };
-  });
+    rows.push({ month, detainedPrototypes });
+  }
+  return rows;
 }
 
 function persistCurrentSelection() {
@@ -938,10 +943,22 @@ function renderDetalleView() {
   dom.detalleYearBanner.textContent = yearLabel;
 
   const summary = buildMonthlyDetainedSummary(state.allItems, detailYear);
-  const totalDetained = summary.reduce((acc, row) => acc + row.detainedPrototypes.length, 0);
-  dom.detalleTotalSummary.textContent = `${totalDetained} prototipos con estatus DETENIDO`;
+  const totalDetainedPrototypes = summary.reduce((acc, row) => acc + row.detainedPrototypes.length, 0);
+  const totalDetainedSubassemblies = summary.reduce(
+    (acc, row) => acc + row.detainedPrototypes.reduce((subAcc, p) => subAcc + p.detainedCount, 0),
+    0
+  );
+  dom.detalleTotalSummary.textContent = `${totalDetainedPrototypes} prototipos • ${totalDetainedSubassemblies} subensambles detenidos`;
 
   dom.detalleMonthsList.innerHTML = "";
+  if (summary.length === 0) {
+    const emptyEl = document.createElement("div");
+    emptyEl.className = "detalle-empty-year";
+    emptyEl.textContent = "No hay prototipos ni subensambles detenidos en este año.";
+    dom.detalleMonthsList.appendChild(emptyEl);
+    return;
+  }
+
   const stopIconPath = statusMeta("DETENIDO").iconPath;
 
   for (const monthRow of summary) {
@@ -953,37 +970,46 @@ function renderDetalleView() {
     monthNameEl.textContent = monthRow.month.name.toUpperCase();
     rowEl.appendChild(monthNameEl);
 
-    if (monthRow.detainedPrototypes.length === 0) {
-      const emptyEl = document.createElement("span");
-      emptyEl.className = "detalle-empty-month";
-      emptyEl.textContent = "Sin detenidos";
-      rowEl.appendChild(emptyEl);
-    } else {
-      const wrapEl = document.createElement("div");
-      wrapEl.className = "detalle-prototypes-wrap";
+    const wrapEl = document.createElement("div");
+    wrapEl.className = "detalle-prototypes-wrap";
 
-      for (const proto of monthRow.detainedPrototypes) {
-        const chipBtn = document.createElement("button");
-        chipBtn.type = "button";
-        chipBtn.className = "detalle-proto-chip";
-        chipBtn.setAttribute("aria-label", `${proto.prototypeCode} DETENIDO`);
-        chipBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${stopIconPath}"/></svg><span>${proto.prototypeCode}</span>`;
-        chipBtn.addEventListener("click", () => {
-          if (detailYear == null) return;
-          state.hasRestoredSavedSelection = true;
-          state.selectedYear = detailYear;
-          state.selectedMonth = proto.month;
-          state.selectedPrototype = proto.prototypeCode;
-          persistCurrentSelection();
-          render();
-          closeDetalleView();
-        });
-        wrapEl.appendChild(chipBtn);
+    for (const proto of monthRow.detainedPrototypes) {
+      const cardBtn = document.createElement("button");
+      cardBtn.type = "button";
+      cardBtn.className = "detalle-proto-card";
+      cardBtn.setAttribute(
+        "aria-label",
+        `${proto.prototypeCode} DETENIDO: ${proto.detainedComponents.join(", ")}`
+      );
+
+      const chipEl = document.createElement("span");
+      chipEl.className = "detalle-proto-chip";
+      chipEl.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${stopIconPath}"/></svg><span>${proto.prototypeCode}</span>`;
+      cardBtn.appendChild(chipEl);
+
+      const listEl = document.createElement("ul");
+      listEl.className = "detalle-subassemblies-list";
+      for (const compName of proto.detainedComponents) {
+        const li = document.createElement("li");
+        li.textContent = compName;
+        listEl.appendChild(li);
       }
+      cardBtn.appendChild(listEl);
 
-      rowEl.appendChild(wrapEl);
+      cardBtn.addEventListener("click", () => {
+        if (detailYear == null) return;
+        state.hasRestoredSavedSelection = true;
+        state.selectedYear = detailYear;
+        state.selectedMonth = proto.month;
+        state.selectedPrototype = proto.prototypeCode;
+        persistCurrentSelection();
+        render();
+        closeDetalleView();
+      });
+      wrapEl.appendChild(cardBtn);
     }
 
+    rowEl.appendChild(wrapEl);
     dom.detalleMonthsList.appendChild(rowEl);
   }
 }
@@ -1348,7 +1374,29 @@ function startAnimatedHorse(canvas) {
     const p = Math.max(0, Math.min(1, cycle / 1.85));
     const env = Math.sin(Math.PI * p);
     const gesture = Math.sin(Math.PI * 2 * p);
-    return 0.068 * env * (0.55 + 0.45 * gesture);
+    return 0.072 * env * (0.55 + 0.45 * gesture);
+  }
+
+  function evaluateFrontLookFactor(tSec) {
+    const cycle = ((tSec % 10.0) + 10.0) % 10.0;
+    if (cycle > 2.6) return 0;
+    if (cycle < 0.7) return smoothStep(cycle / 0.7);
+    if (cycle < 1.85) return 1;
+    return 1 - smoothStep((cycle - 1.85) / 0.75);
+  }
+
+  function evaluateFrontLegAngleRad(tSec, isUpperLeg) {
+    const cycle = ((tSec % 3.4) + 3.4) % 3.4;
+    if (cycle > 2.1) {
+      const idlePhase = isUpperLeg ? tSec * 2.1 : tSec * 2.1 + 0.9;
+      return 0.022 * Math.sin(idlePhase);
+    }
+    const p = Math.max(0, Math.min(1, cycle / 2.1));
+    const env = Math.sin(Math.PI * p);
+    const phaseShift = isUpperLeg ? 0.0 : 0.75;
+    const kick = Math.sin(Math.PI * 4.0 * p - phaseShift);
+    const lift = isUpperLeg ? 0.145 : 0.115;
+    return lift * env * (0.45 + 0.55 * kick);
   }
 
   function headWeight(u, v) {
@@ -1358,6 +1406,15 @@ function startAnimatedHorse(canvas) {
     const topFade = smoothStep((v - 0.04) / 0.05);
     const bottomFade = 1 - smoothStep((v - 0.27) / 0.07);
     return leftFade * rightFade * topFade * bottomFade;
+  }
+
+  function frontLegWeight(u, v) {
+    if (u < 0.12 || u > 0.385 || v < 0.35 || v > 0.665) return 0;
+    const leftFade = smoothStep((u - 0.12) / 0.05);
+    const shoulderFade = 1 - smoothStep((u - 0.315) / 0.07);
+    const topFade = smoothStep((v - 0.35) / 0.05);
+    const bottomFade = 1 - smoothStep((v - 0.605) / 0.06);
+    return leftFade * shoulderFade * topFade * bottomFade;
   }
 
   function maneWeight(u, v) {
@@ -1462,11 +1519,23 @@ function startAnimatedHorse(canvas) {
       const drawTop = (height - drawH) * 0.5;
 
       const headAngle = evaluateHeadAngleRad(elapsed);
+      const frontLook = evaluateFrontLookFactor(elapsed);
+      const upperLegAngle = evaluateFrontLegAngleRad(elapsed, true);
+      const lowerLegAngle = evaluateFrontLegAngleRad(elapsed, false);
       const gust = 0.72 + 0.28 * Math.sin(elapsed * 0.9);
-      const pivotX = drawLeft + 0.375 * drawW;
-      const pivotY = drawTop + 0.305 * drawH;
-      const cosA = Math.cos(headAngle);
-      const sinA = Math.sin(headAngle);
+
+      const headPivotX = drawLeft + 0.365 * drawW;
+      const headPivotY = drawTop + 0.305 * drawH;
+      const frontCenterX = drawLeft + 0.348 * drawW;
+      const cosH = Math.cos(headAngle);
+      const sinH = Math.sin(headAngle);
+
+      const legPivotX = drawLeft + 0.365 * drawW;
+      const legPivotY = drawTop + 0.425 * drawH;
+      const cosUpperL = Math.cos(upperLegAngle);
+      const sinUpperL = Math.sin(upperLegAngle);
+      const cosLowerL = Math.cos(lowerLegAngle);
+      const sinLowerL = Math.sin(lowerLegAngle);
 
       for (let row = 0; row <= ROWS; row += 1) {
         const v = row / ROWS;
@@ -1477,13 +1546,35 @@ function startAnimatedHorse(canvas) {
           let y = baseY;
 
           const headW = headWeight(u, v);
-          if (headW > 0.001 && headAngle !== 0) {
-            const rx = x - pivotX;
-            const ry = y - pivotY;
-            const rotX = pivotX + rx * cosA - ry * sinA;
-            const rotY = pivotY + rx * sinA + ry * cosA;
-            x += (rotX - x) * headW;
-            y += (rotY - y) * headW;
+          if (headW > 0.001) {
+            if (frontLook > 0.001) {
+              const dxToFront = (frontCenterX - x) * 0.34 * frontLook;
+              const verticalSquash = (0.18 - v) * drawH * 0.055 * frontLook;
+              const muzzleDrop = (Math.max(0, 0.35 - u) / 0.13) * drawH * 0.022 * frontLook;
+              x += dxToFront * headW;
+              y += (muzzleDrop - verticalSquash) * headW;
+            }
+            if (headAngle !== 0) {
+              const rx = x - headPivotX;
+              const ry = y - headPivotY;
+              const rotX = headPivotX + rx * cosH - ry * sinH;
+              const rotY = headPivotY + rx * sinH + ry * cosH;
+              x += (rotX - x) * headW;
+              y += (rotY - y) * headW;
+            }
+          }
+
+          const legW = frontLegWeight(u, v);
+          if (legW > 0.001) {
+            const upperBlend = 1 - smoothStep((v - 0.44) / 0.1);
+            const cosL = cosUpperL * upperBlend + cosLowerL * (1 - upperBlend);
+            const sinL = sinUpperL * upperBlend + sinLowerL * (1 - upperBlend);
+            const rx = x - legPivotX;
+            const ry = y - legPivotY;
+            const rotX = legPivotX + rx * cosL - ry * sinL;
+            const rotY = legPivotY + rx * sinL + ry * cosL;
+            x += (rotX - x) * legW;
+            y += (rotY - y) * legW;
           }
 
           const maneW = maneWeight(u, v);

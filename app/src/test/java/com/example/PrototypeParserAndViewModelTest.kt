@@ -491,7 +491,7 @@ class PrototypeParserAndViewModelTest {
     }
 
     @Test
-    fun `buildMonthlyDetainedSummary returns 12 months with consecutive detained prototypes and selectPrototypeFromDetail navigates`() = runTest {
+    fun `buildMonthlyDetainedSummary returns only months with detained items and lists detained subassemblies`() = runTest {
         val fakeService = object : PrototypeApiService {
             override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
                 SubassemblyDto("PUERTA", "PR26-010DC", "DETENIDO", "https://example.com/10.jpg", "MABE"),
@@ -512,19 +512,19 @@ class PrototypeParserAndViewModelTest {
 
         val state = viewModel.uiState.value
         assertEquals(2026, state.detailYear)
-        assertEquals(12, state.monthlyDetainedSummary.size)
+        assertEquals(listOf("EN", "DC"), state.monthlyDetainedSummary.map { it.month.code })
 
         val jan = state.monthlyDetainedSummary.first { it.month.code == "EN" }
         assertEquals(listOf("PR26-001EN"), jan.detainedPrototypes.map { it.prototypeCode })
-
-        val feb = state.monthlyDetainedSummary.first { it.month.code == "FB" }
-        assertTrue(feb.detainedPrototypes.isEmpty())
+        assertEquals(listOf("MOTOR"), jan.detainedPrototypes[0].detainedComponents)
 
         val dec = state.monthlyDetainedSummary.first { it.month.code == "DC" }
         assertEquals(
             listOf("PR26-002DC", "PR26-003DC", "PR26-010DC"),
             dec.detainedPrototypes.map { it.prototypeCode },
         )
+        assertEquals(listOf("VALVULA"), dec.detainedPrototypes[0].detainedComponents)
+        assertEquals(listOf("MANIFOLD", "COMPRESOR"), dec.detainedPrototypes[1].detainedComponents)
         assertEquals(2, dec.detainedPrototypes[1].detainedCount)
 
         viewModel.selectPrototypeFromDetail(2026, dec.month, "PR26-003DC")
@@ -537,18 +537,26 @@ class PrototypeParserAndViewModelTest {
     }
 
     @Test
-    fun `AnimatedPotrotiposHorseView nods head intermittently, ripples mane and tail, and keeps POTROTIPOS text static`() {
-        // Durante los primeros 1.85s hace un movimiento suave de cabeza y luego descansa hasta 5.2s
+    fun `AnimatedPotrotiposHorseView turns head forward every 10s, paws front legs, and keeps POTROTIPOS text static`() {
+        // Cada 10s mira hacia el frente (~1.2s y ~11.2s) y vuelve a perfil (~5.0s)
+        assertEquals(1f, com.example.ui.AnimatedPotrotiposHorseView.evaluateFrontLookFactor(1.2f), 0.001f)
+        assertEquals(1f, com.example.ui.AnimatedPotrotiposHorseView.evaluateFrontLookFactor(11.2f), 0.001f)
+        assertEquals(0f, com.example.ui.AnimatedPotrotiposHorseView.evaluateFrontLookFactor(5.0f), 0.001f)
+
+        // Patas delanteras relinchan y cabeza asiente suavemente
+        assertTrue(kotlin.math.abs(com.example.ui.AnimatedPotrotiposHorseView.evaluateFrontLegAngleRad(0.55f, true)) > 0.02f)
         assertTrue(kotlin.math.abs(com.example.ui.AnimatedPotrotiposHorseView.evaluateHeadAngleRad(0.35f)) > 0.01f)
         assertEquals(0f, com.example.ui.AnimatedPotrotiposHorseView.evaluateHeadAngleRad(3.1f), 0.0001f)
 
-        // Región de cabeza, crines y cola tienen peso positivo
+        // Regiones de cabeza, patas delanteras, crines y cola tienen peso positivo
         assertTrue(com.example.ui.AnimatedPotrotiposHorseView.headWeight(0.30f, 0.18f) > 0.5f)
+        assertTrue(com.example.ui.AnimatedPotrotiposHorseView.frontLegWeight(0.24f, 0.48f) > 0.5f)
         assertTrue(com.example.ui.AnimatedPotrotiposHorseView.maneWeight(0.50f, 0.22f) > 0.5f)
         assertTrue(com.example.ui.AnimatedPotrotiposHorseView.tailWeight(0.80f, 0.52f) > 0.5f)
 
         // Texto inferior POTROTIPOS (v > 0.72) permanece completamente quieto
         assertEquals(0f, com.example.ui.AnimatedPotrotiposHorseView.headWeight(0.30f, 0.80f), 0.0001f)
+        assertEquals(0f, com.example.ui.AnimatedPotrotiposHorseView.frontLegWeight(0.24f, 0.76f), 0.0001f)
         assertEquals(0f, com.example.ui.AnimatedPotrotiposHorseView.maneWeight(0.50f, 0.80f), 0.0001f)
         assertEquals(0f, com.example.ui.AnimatedPotrotiposHorseView.tailWeight(0.80f, 0.80f), 0.0001f)
     }
