@@ -1171,6 +1171,7 @@ async function fetchData({ silent = false } = {}) {
     const response = await fetch(API_URL, {
       method: "GET",
       redirect: "follow",
+      cache: "no-store",
       signal: controller.signal,
     });
     clearTimeout(timeoutId);
@@ -1396,7 +1397,96 @@ function startSnowfall(canvas, { color, flakeCount }) {
   requestAnimationFrame(frame);
 }
 
-// Caballo POTROTIPOS animado: cabeza se mueve suavemente de vez en cuando y crines/cola como dulce seda al viento
+let horseAudioCtx = null;
+let horseNeighBuffer = null;
+
+function playHorseNeigh() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!horseAudioCtx) {
+      horseAudioCtx = new AudioCtx();
+    }
+    if (horseAudioCtx.state === "suspended") {
+      horseAudioCtx.resume().catch(() => {});
+    }
+    const sampleRate = horseAudioCtx.sampleRate || 22050;
+    if (!horseNeighBuffer || horseNeighBuffer.sampleRate !== sampleRate) {
+      const durationSec = 1.18;
+      const totalSamples = Math.floor(sampleRate * durationSec);
+      const buffer = horseAudioCtx.createBuffer(1, totalSamples, sampleRate);
+      const data = buffer.getChannelData(0);
+
+      let phase = 0;
+      let flutterPhase = 0;
+      let noiseState = 0x13579bdf;
+
+      for (let i = 0; i < totalSamples; i += 1) {
+        const t = i / sampleRate;
+        noiseState = (Math.imul(noiseState, 1664525) + 1013904223) >>> 0;
+        const whiteNoise = ((noiseState >>> 16) & 0xffff) / 32768 - 1;
+
+        let sampleVal = 0;
+        if (t < 0.9) {
+          const baseFreq =
+            t < 0.16
+              ? 440 + 480 * Math.sin((t / 0.16) * Math.PI * 0.5)
+              : (() => {
+                  const p = (t - 0.16) / 0.74;
+                  return 920 - 540 * (p * p * 0.75 + p * 0.25);
+                })();
+
+          const vibratoRate = t < 0.16 ? 18.0 : 15.5;
+          const vibratoDepth = t < 0.16 ? 35.0 : 72.0;
+          const instFreq = baseFreq + vibratoDepth * Math.sin(2 * Math.PI * vibratoRate * t);
+          phase += (2 * Math.PI * instFreq) / sampleRate;
+
+          const h1 = Math.sin(phase);
+          const h2 = 0.62 * Math.sin(2 * phase + 0.3);
+          const h3 = 0.38 * Math.sin(3 * phase + 0.7);
+          const h4 = 0.2 * Math.sin(4 * phase);
+          const harmonic = (h1 + h2 + h3 + h4) / 2.1;
+
+          const tremolo =
+            t < 0.16
+              ? 0.85 + 0.15 * Math.sin(2 * Math.PI * 18.0 * t)
+              : 0.56 + 0.44 * Math.sin(2 * Math.PI * 15.5 * t);
+
+          const attack = Math.min(1, Math.max(0, t / 0.025));
+          const tailFade = t > 0.76 ? Math.min(1, Math.max(0, (0.9 - t) / 0.14)) : 1;
+          const breath = 0.14 * whiteNoise * (1 - (t / 0.9) * 0.4);
+          sampleVal = (harmonic * tremolo + breath) * attack * tailFade;
+        } else {
+          const p = Math.min(1, Math.max(0, (t - 0.9) / 0.28));
+          const flutterFreq = 25.0 - 5.0 * p;
+          flutterPhase += (2 * Math.PI * flutterFreq) / sampleRate;
+          const carrierFreq = 185.0 - 55.0 * p;
+          phase += (2 * Math.PI * carrierFreq) / sampleRate;
+
+          const flutterEnv = 0.5 + 0.5 * Math.sin(flutterPhase);
+          const snort = 0.55 * Math.sin(phase) + 0.3 * Math.sin(2 * phase) + 0.35 * whiteNoise;
+          const fade = Math.exp(-3.4 * p) * Math.min(1, Math.max(0, (1 - p) / 0.25));
+          sampleVal = snort * flutterEnv * fade * 0.75;
+        }
+
+        data[i] = Math.max(-0.95, Math.min(0.95, sampleVal * 0.78));
+      }
+      horseNeighBuffer = buffer;
+    }
+
+    const source = horseAudioCtx.createBufferSource();
+    source.buffer = horseNeighBuffer;
+    const gain = horseAudioCtx.createGain();
+    gain.gain.value = 0.85;
+    source.connect(gain);
+    gain.connect(horseAudioCtx.destination);
+    source.start();
+  } catch {
+    // Ignorar en navegadores sin Web Audio API disponible
+  }
+}
+
+// Caballo POTROTIPOS animado: relincha, patea, gira al frente cada 10s, crines al viento y se sacude al tocarlo
 function startAnimatedHorse(canvas) {
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
@@ -1404,10 +1494,42 @@ function startAnimatedHorse(canvas) {
 
   const COLS = 22;
   const ROWS = 16;
+  const REACTION_DURATION_SEC = 1.25;
 
   function smoothStep(t) {
     const c = Math.max(0, Math.min(1, t));
     return c * c * (3 - 2 * c);
+  }
+
+  function evaluateReactionEnvelope(tSec) {
+    if (tSec < 0 || tSec >= REACTION_DURATION_SEC) return 0;
+    const p = Math.max(0, Math.min(1, tSec / REACTION_DURATION_SEC));
+    const attack = smoothStep(p / 0.12);
+    const decay = 1 - smoothStep((p - 0.18) / 0.82);
+    return Math.max(0, Math.min(1, attack * decay));
+  }
+
+  function evaluateReactionShakeOffset(tSec) {
+    const env = evaluateReactionEnvelope(tSec);
+    if (env <= 0) return [0, 0];
+    const shakeX = 0.022 * env * Math.sin(2 * Math.PI * 11.5 * tSec);
+    const rearUp = -0.026 * env;
+    const bounceY = 0.016 * env * Math.cos(2 * Math.PI * 14.0 * tSec);
+    return [shakeX, rearUp + bounceY];
+  }
+
+  function evaluateReactionHeadAngleRad(tSec) {
+    const env = evaluateReactionEnvelope(tSec);
+    if (env <= 0) return 0;
+    const tossUp = -0.19 * env;
+    const headShake = 0.11 * env * Math.sin(2 * Math.PI * 10.5 * tSec);
+    return tossUp + headShake;
+  }
+
+  function evaluateReactionLegAngleRad(tSec) {
+    const env = evaluateReactionEnvelope(tSec);
+    if (env <= 0) return 0;
+    return 0.24 * env * (0.55 + 0.45 * Math.sin(2 * Math.PI * 6.5 * tSec));
   }
 
   function evaluateHeadAngleRad(tSec) {
@@ -1439,6 +1561,15 @@ function startAnimatedHorse(canvas) {
     const kick = Math.sin(Math.PI * 4.0 * p - phaseShift);
     const lift = isUpperLeg ? 0.145 : 0.115;
     return lift * env * (0.45 + 0.55 * kick);
+  }
+
+  function bodyWeight(u, v) {
+    if (u < 0.08 || u > 0.93 || v < 0.03 || v > 0.70) return 0;
+    const leftFade = smoothStep((u - 0.08) / 0.05);
+    const rightFade = 1 - smoothStep((u - 0.88) / 0.05);
+    const topFade = smoothStep((v - 0.03) / 0.04);
+    const bottomFade = 1 - smoothStep((v - 0.63) / 0.07);
+    return leftFade * rightFade * topFade * bottomFade;
   }
 
   function headWeight(u, v) {
@@ -1489,7 +1620,23 @@ function startAnimatedHorse(canvas) {
   let height = 0;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
   let elapsed = 0;
+  let reactionTimer = -1;
   let lastTs = 0;
+
+  const triggerHorseReaction = () => {
+    reactionTimer = 0;
+    playHorseNeigh();
+  };
+
+  canvas.tabIndex = 0;
+  canvas.setAttribute("role", "button");
+  canvas.addEventListener("click", triggerHorseReaction);
+  canvas.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      triggerHorseReaction();
+    }
+  });
 
   const gridX = new Float32Array((ROWS + 1) * (COLS + 1));
   const gridY = new Float32Array((ROWS + 1) * (COLS + 1));
@@ -1553,6 +1700,12 @@ function startAnimatedHorse(canvas) {
       const dt = lastTs ? Math.min((ts - lastTs) / 1000, 0.034) : 0.016;
       lastTs = ts;
       elapsed += dt;
+      if (reactionTimer >= 0) {
+        reactionTimer += dt;
+        if (reactionTimer > REACTION_DURATION_SEC) {
+          reactionTimer = -1;
+        }
+      }
 
       const scale = Math.min(width / img.naturalWidth, height / img.naturalHeight);
       const drawW = img.naturalWidth * scale;
@@ -1560,11 +1713,17 @@ function startAnimatedHorse(canvas) {
       const drawLeft = (width - drawW) * 0.5;
       const drawTop = (height - drawH) * 0.5;
 
-      const headAngle = evaluateHeadAngleRad(elapsed);
-      const frontLook = evaluateFrontLookFactor(elapsed);
-      const upperLegAngle = evaluateFrontLegAngleRad(elapsed, true);
-      const lowerLegAngle = evaluateFrontLegAngleRad(elapsed, false);
-      const gust = 0.72 + 0.28 * Math.sin(elapsed * 0.9);
+      const reactionEnv = reactionTimer >= 0 ? evaluateReactionEnvelope(reactionTimer) : 0;
+      const [shakeNormX, shakeNormY] =
+        reactionTimer >= 0 ? evaluateReactionShakeOffset(reactionTimer) : [0, 0];
+      const reactionHeadAngle = reactionTimer >= 0 ? evaluateReactionHeadAngleRad(reactionTimer) : 0;
+      const reactionLegAngle = reactionTimer >= 0 ? evaluateReactionLegAngleRad(reactionTimer) : 0;
+
+      const headAngle = evaluateHeadAngleRad(elapsed) + reactionHeadAngle;
+      const frontLook = Math.min(1, evaluateFrontLookFactor(elapsed) + reactionEnv * 0.45);
+      const upperLegAngle = evaluateFrontLegAngleRad(elapsed, true) + reactionLegAngle;
+      const lowerLegAngle = evaluateFrontLegAngleRad(elapsed, false) + reactionLegAngle * 0.85;
+      const gust = (0.72 + 0.28 * Math.sin(elapsed * 0.9)) * (1 + 1.55 * reactionEnv);
 
       const headPivotX = drawLeft + 0.365 * drawW;
       const headPivotY = drawTop + 0.305 * drawH;
@@ -1586,6 +1745,14 @@ function startAnimatedHorse(canvas) {
           const u = col / COLS;
           let x = drawLeft + u * drawW;
           let y = baseY;
+
+          if (reactionEnv > 0.001) {
+            const bW = bodyWeight(u, v);
+            if (bW > 0.001) {
+              x += shakeNormX * drawW * bW;
+              y += shakeNormY * drawH * bW;
+            }
+          }
 
           const headW = headWeight(u, v);
           if (headW > 0.001) {
@@ -1624,8 +1791,9 @@ function startAnimatedHorse(canvas) {
             const wave1 = Math.sin(u * 14 - elapsed * 3.0 + v * 5.2);
             const wave2 = Math.sin(u * 23 - elapsed * 4.7 - v * 4.0);
             const swayX = Math.cos(u * 12 - elapsed * 2.8 + v * 4.0);
-            x += maneW * gust * (drawW * 0.0085 * swayX);
-            y += maneW * gust * (drawH * 0.023 * wave1 + drawH * 0.010 * wave2);
+            const whip = reactionTimer >= 0 ? Math.sin(reactionTimer * 36 + u * 18) * reactionEnv : 0;
+            x += maneW * (gust * drawW * 0.0085 * swayX + drawW * 0.015 * whip);
+            y += maneW * (gust * (drawH * 0.023 * wave1 + drawH * 0.010 * wave2) + drawH * 0.020 * whip);
           }
 
           const tailW = tailWeight(u, v);
@@ -1633,8 +1801,9 @@ function startAnimatedHorse(canvas) {
             const wave1 = Math.sin(u * 13 - elapsed * 2.7 + v * 6.0);
             const wave2 = Math.sin(u * 21 - elapsed * 4.4 - v * 3.5);
             const swayX = Math.sin(v * 10 - elapsed * 2.5);
-            x += tailW * gust * (drawW * 0.010 * swayX);
-            y += tailW * gust * (drawH * 0.026 * wave1 + drawH * 0.011 * wave2);
+            const whip = reactionTimer >= 0 ? Math.cos(reactionTimer * 34 + v * 16) * reactionEnv : 0;
+            x += tailW * (gust * drawW * 0.010 * swayX + drawW * 0.018 * whip);
+            y += tailW * (gust * (drawH * 0.026 * wave1 + drawH * 0.011 * wave2) + drawH * 0.022 * whip);
           }
 
           const idx = row * (COLS + 1) + col;

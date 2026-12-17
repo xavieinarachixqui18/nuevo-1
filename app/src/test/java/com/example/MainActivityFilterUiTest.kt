@@ -41,7 +41,7 @@ class MainActivityFilterUiTest {
             override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
                 SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "MABE"),
                 SubassemblyDto("VALVULA", "PR26-003DC", "DETENIDO", "https://example.com/2.jpg", "MABE", motivo = "Dimensiones fuera de tolerancia"),
-                SubassemblyDto("COMPRESOR", "PR26-003DC", "VALIDADO", "https://example.com/5.jpg", "WHIRLPOOL"),
+                SubassemblyDto("COMPRESOR", "PR26-003DC", "NO REVISADO", "https://example.com/5.jpg", "WHIRLPOOL"),
                 SubassemblyDto("SENSOR", "PR26-001NV", "NO REVISADO", "https://example.com/3.jpg", "LG"),
                 SubassemblyDto("BOMBA", "PR25-002EN", "VALIDADO", "https://example.com/4.jpg", "MABE"),
             )
@@ -144,6 +144,7 @@ class MainActivityFilterUiTest {
         recyclerView.layout(0, 0, 1080, 1920)
         val firstHolder = recyclerView.findViewHolderForAdapterPosition(0)
         val secondHolder = recyclerView.findViewHolderForAdapterPosition(1)
+        val thirdHolder = recyclerView.findViewHolderForAdapterPosition(2)
         val firstRowDate = firstHolder?.itemView?.findViewById<android.widget.TextView>(R.id.tvEntryDate)
         val secondRowDate = secondHolder?.itemView?.findViewById<android.widget.TextView>(R.id.tvEntryDate)
         assertEquals(android.view.View.VISIBLE, firstRowDate?.visibility)
@@ -151,9 +152,12 @@ class MainActivityFilterUiTest {
         assertEquals(android.view.View.VISIBLE, secondRowDate?.visibility)
         assertEquals("09/12/2026 12:18", secondRowDate?.text?.toString())
 
-        val firstImage = firstHolder?.itemView?.findViewById<android.view.View>(R.id.ivComponentImage)
-        val secondImage = secondHolder?.itemView?.findViewById<android.view.View>(R.id.ivComponentImage)
-        assertTrue((firstImage?.width ?: 0) < (secondImage?.width ?: 0))
+        val validadoImage = firstHolder?.itemView?.findViewById<android.view.View>(R.id.ivComponentImage)
+        val detenidoImage = secondHolder?.itemView?.findViewById<android.view.View>(R.id.ivComponentImage)
+        val noRevisadoImage = thirdHolder?.itemView?.findViewById<android.view.View>(R.id.ivComponentImage)
+        assertEquals(validadoImage?.width, detenidoImage?.width)
+        assertTrue((validadoImage?.width ?: 0) < (noRevisadoImage?.width ?: 0))
+        assertTrue((detenidoImage?.width ?: 0) < (noRevisadoImage?.width ?: 0))
         assertEquals(
             android.view.View.VISIBLE,
             firstHolder?.itemView?.findViewById<android.view.View>(R.id.ivSparkleOne)?.visibility,
@@ -162,6 +166,11 @@ class MainActivityFilterUiTest {
             android.view.View.GONE,
             secondHolder?.itemView?.findViewById<android.view.View>(R.id.ivSparkleOne)?.visibility,
         )
+
+        val horseFooter = activity.findViewById<com.example.ui.AnimatedPotrotiposHorseView>(R.id.ivPotrotiposFooter)
+        assertTrue(horseFooter.isClickable)
+        assertTrue(horseFooter.performClick())
+        shadowOf(Looper.getMainLooper()).idle()
 
         // 4. Cambiar Mes a Noviembre -> reinicia Prototipo y Cliente
         val novPos = (0 until dropdownMonth.adapter.count)

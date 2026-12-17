@@ -15,6 +15,7 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
 import android.graphics.Typeface
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.Window
 import android.view.animation.LinearInterpolator
@@ -35,6 +36,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.bumptech.glide.Glide
 import com.example.audio.ChristmasMusicPlayer
+import com.example.audio.HorseNeighPlayer
 import com.example.config.ApiConfig
 import com.example.data.DataStoreFilterPreferences
 import com.example.data.remote.AppUpdateInfo
@@ -68,6 +70,7 @@ class MainActivity : AppCompatActivity() {
     }
     private lateinit var adapter: SubassemblyAdapter
     private lateinit var musicPlayer: ChristmasMusicPlayer
+    private lateinit var horseNeighPlayer: HorseNeighPlayer
     private var updateDialog: AlertDialog? = null
     private var detenidoPillAnimator: ValueAnimator? = null
     private var detenidoPillDrawable: GradientDrawable? = null
@@ -99,6 +102,7 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         musicPlayer = ChristmasMusicPlayer(this)
+        horseNeighPlayer = HorseNeighPlayer()
         onBackPressedDispatcher.addCallback(this, detalleBackCallback)
 
         applyEdgeToEdgeInsets()
@@ -109,6 +113,7 @@ class MainActivity : AppCompatActivity() {
         setupDetalleActions()
         setupUpdateActions()
         setupMusicToggle()
+        setupHorseTouchAction()
         styleSummaryPills()
         observeUiState()
     }
@@ -137,6 +142,7 @@ class MainActivity : AppCompatActivity() {
         updateDialog?.dismiss()
         updateDialog = null
         musicPlayer.release()
+        horseNeighPlayer.release()
         super.onDestroy()
     }
 
@@ -320,6 +326,14 @@ class MainActivity : AppCompatActivity() {
     private fun setupMusicToggle() {
         binding.btnMusicToggle.setOnClickListener {
             viewModel.toggleMusic()
+        }
+    }
+
+    private fun setupHorseTouchAction() {
+        binding.ivPotrotiposFooter.setOnClickListener { view ->
+            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            binding.ivPotrotiposFooter.triggerNeighAndShake()
+            horseNeighPlayer.play()
         }
     }
 

@@ -564,4 +564,56 @@ class PrototypeParserAndViewModelTest {
         assertEquals(0f, com.example.ui.AnimatedPotrotiposHorseView.maneWeight(0.50f, 0.80f), 0.0001f)
         assertEquals(0f, com.example.ui.AnimatedPotrotiposHorseView.tailWeight(0.80f, 0.80f), 0.0001f)
     }
+
+    @Test
+    fun `moshi parses live apps script json motivo into monthly detained summary`() = runTest {
+        val rawJson = """
+            [
+              {"componente":"MANIFOLD","prototipo":"PR26-011DC","estatus":"DETENIDO","imagen":"","cliente":"JCI","motivo":"Dimension de cople a centro de cabezal FE","fechaCambio":"10/12/2026 17:56","historial":[{"estatus":"DETENIDO","fecha":"10/12/2026 17:56"}]},
+              {"componente":"CABECERA ENCODAR","prototipo":"PR26-012DC","estatus":"DETENIDO","imagen":"","cliente":"NIDEC","motivo":"Rebabas","fechaCambio":"15/12/2026 15:47","historial":[{"estatus":"DETENIDO","fecha":"15/12/2026 15:47"}]}
+            ]
+        """.trimIndent()
+        val moshi = com.squareup.moshi.Moshi.Builder()
+            .addLast(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory())
+            .build()
+        val listType = com.squareup.moshi.Types.newParameterizedType(List::class.java, SubassemblyDto::class.java)
+        val adapter = moshi.adapter<List<SubassemblyDto>>(listType)
+        val dtos = adapter.fromJson(rawJson).orEmpty()
+
+        val fakeService = object : PrototypeApiService {
+            override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = dtos
+        }
+        val viewModel = MainViewModel(
+            repository = SubassemblyRepository(fakeService, testDispatcher),
+            filterPreferences = InMemoryFilterPreferences(),
+        )
+        advanceUntilIdle()
+
+        val summary = viewModel.uiState.value.monthlyDetainedSummary
+        assertEquals(1, summary.size)
+        val dec = summary.first()
+        assertEquals("Dimension de cople a centro de cabezal FE", dec.detainedPrototypes[0].detainedItems[0].reason)
+        assertEquals("Rebabas", dec.detainedPrototypes[1].detainedItems[0].reason)
+    }
+
+    @Test
+    fun `horse tap reaction shakes and rears body while keeping POTROTIPOS text static and synthesizing neigh audio`() {
+        assertEquals(0f, com.example.ui.AnimatedPotrotiposHorseView.evaluateReactionEnvelope(-1f), 0.0001f)
+        assertTrue(com.example.ui.AnimatedPotrotiposHorseView.evaluateReactionEnvelope(0.25f) > 0.7f)
+        assertEquals(0f, com.example.ui.AnimatedPotrotiposHorseView.evaluateReactionEnvelope(1.30f), 0.0001f)
+
+        val (shakeX, shakeY) = com.example.ui.AnimatedPotrotiposHorseView.evaluateReactionShakeOffset(0.20f)
+        assertTrue(kotlin.math.abs(shakeX) > 0.005f)
+        assertTrue(kotlin.math.abs(shakeY) > 0.005f)
+        assertTrue(kotlin.math.abs(com.example.ui.AnimatedPotrotiposHorseView.evaluateReactionHeadAngleRad(0.25f)) > 0.05f)
+        assertTrue(com.example.ui.AnimatedPotrotiposHorseView.evaluateReactionLegAngleRad(0.25f) > 0.05f)
+
+        assertTrue(com.example.ui.AnimatedPotrotiposHorseView.bodyWeight(0.45f, 0.35f) > 0.8f)
+        assertEquals(0f, com.example.ui.AnimatedPotrotiposHorseView.bodyWeight(0.45f, 0.76f), 0.0001f)
+
+        val pcm = com.example.audio.HorseNeighPlayer.synthesizeNeighSamples()
+        assertTrue(pcm.size > com.example.audio.HorseNeighPlayer.SAMPLE_RATE)
+        assertTrue(pcm.any { kotlin.math.abs(it.toInt()) > 5000 })
+    }
 }
+

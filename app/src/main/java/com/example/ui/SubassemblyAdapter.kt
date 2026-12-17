@@ -72,7 +72,8 @@ class SubassemblyAdapter(
             stopStatusAnimation()
             boundStatus = item.status
             val context = binding.root.context
-            applyRowSizing(isValidado = item.status == ValidationStatus.VALIDADO)
+            val isCompact = item.status == ValidationStatus.VALIDADO || item.status == ValidationStatus.DETENIDO
+            applyRowSizing(isCompact = isCompact)
 
             binding.tvComponentName.text = item.componentName
             binding.tvStatusLabel.text = item.statusLabel
@@ -160,10 +161,10 @@ class SubassemblyAdapter(
             }
         }
 
-        private fun applyRowSizing(isValidado: Boolean) {
+        private fun applyRowSizing(isCompact: Boolean) {
             val context = binding.root.context
             val density = context.resources.displayMetrics.density
-            val factor = if (isValidado) 0.8f else 1f
+            val factor = if (isCompact) 0.8f else 1f
 
             val vPad = (8f * factor * density).roundToInt()
             binding.layoutRowContent.minHeight = (88f * factor * density).roundToInt()
@@ -209,7 +210,7 @@ class SubassemblyAdapter(
             binding.tvStatusLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f * factor)
             binding.tvEntryDate.setTextSize(
                 TypedValue.COMPLEX_UNIT_SP,
-                if (isValidado) 9.5f else 11f,
+                if (isCompact) 9.5f else 11f,
             )
 
             val chevronSize = (20f * factor * density).roundToInt()

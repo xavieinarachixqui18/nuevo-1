@@ -641,50 +641,60 @@ body {
   animation: validado-twinkle 2s ease-in-out infinite;
 }
 
-/* VALIDADO 20% más pequeño */
-.component-row.status-validado {
+/* VALIDADO y DETENIDO 20% más pequeños */
+.component-row.status-validado,
+.component-row.status-detenido {
   min-height: 74px;
   padding: 6px 0;
   gap: 8px;
 }
 
-.component-row.status-validado .status-strip {
+.component-row.status-validado .status-strip,
+.component-row.status-detenido .status-strip {
   width: 3px;
   height: 61px;
 }
 
-.component-row.status-validado .component-thumb {
+.component-row.status-validado .component-thumb,
+.component-row.status-detenido .component-thumb {
   width: 61px;
   height: 61px;
   border-radius: 8px;
 }
 
-.component-row.status-validado .component-info {
+.component-row.status-validado .component-info,
+.component-row.status-detenido .component-info {
   gap: 5px;
 }
 
-.component-row.status-validado .component-name {
+.component-row.status-validado .component-name,
+.component-row.status-detenido .component-name {
   font-size: 12px;
 }
 
-.component-row.status-validado .status-badge {
+.component-row.status-validado .status-badge,
+.component-row.status-detenido .status-badge {
   padding: 2px 7px;
   font-size: 9.6px;
   gap: 4px;
 }
 
 .component-row.status-validado .status-badge .status-badge-icon,
-.component-row.status-validado .status-badge > svg:first-child {
+.component-row.status-validado .status-badge > svg:first-child,
+.component-row.status-detenido .status-badge .status-badge-icon,
+.component-row.status-detenido .status-badge > svg:first-child {
   width: 12px;
   height: 12px;
 }
 
-.component-row.status-validado .entry-date-btn {
+.component-row.status-validado .entry-date-btn,
+.component-row.status-detenido .entry-date-btn {
   font-size: 9.5px;
   min-height: 30px;
 }
 
-.component-row.status-validado .chevron-icon {
+.component-row.status-validado .chevron-icon,
+.component-row.status-detenido .chevron-icon {
   width: 16px;
   height: 16px;
 }
@@ -1222,6 +1232,7 @@ body {
   width: 100%;
   height: 100%;
   display: block;
+  cursor: pointer;
 }
 
 /* Toast */

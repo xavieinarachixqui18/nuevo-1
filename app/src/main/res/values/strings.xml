@@ -33,7 +33,7 @@
     <string name="cd_status_icon">Ícono de estatus %1$s</string>
     <string name="cd_close_dialog">Cerrar vista previa</string>
     <string name="cd_open_preview">Ver detalle de %1$s</string>
-    <string name="cd_potrotipos_footer">Ilustración de caballo con texto POTROTIPOS</string>
+    <string name="cd_potrotipos_footer">Ilustración animada de caballo POTROTIPOS; tócalo para hacerlo relinchar y sacudirse</string>
     <string name="cd_music_on">Silenciar música navideña</string>
     <string name="cd_music_off">Activar música navideña</string>
     <string name="summary_count_format">%1$d componentes</string>

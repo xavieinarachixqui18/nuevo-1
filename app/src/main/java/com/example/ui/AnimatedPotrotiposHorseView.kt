@@ -41,6 +41,7 @@ class AnimatedPotrotiposHorseView @JvmOverloads constructor(
     private val verts = FloatArray((MESH_COLS + 1) * (MESH_ROWS + 1) * 2)
     private var lastFrameMs: Long = 0L
     private var elapsedSec: Float = 0f
+    private var reactionTimerSec: Float = -1f
     private var isHostActive: Boolean = true
 
     private var drawLeft = 0f
@@ -61,13 +62,28 @@ class AnimatedPotrotiposHorseView @JvmOverloads constructor(
             }
             lastFrameMs = now
             elapsedSec += dt
+            if (reactionTimerSec >= 0f) {
+                reactionTimerSec += dt
+                if (reactionTimerSec > REACTION_DURATION_SEC) {
+                    reactionTimerSec = -1f
+                }
+            }
             updateMeshVertices()
             invalidate()
         }
     }
 
     init {
+        isClickable = true
+        isFocusable = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
+    }
+
+    fun triggerNeighAndShake() {
+        reactionTimerSec = 0f
+        updateMeshVertices()
+        invalidate()
+        syncAnimationState()
     }
 
     fun startAnimation() {
@@ -161,11 +177,20 @@ class AnimatedPotrotiposHorseView @JvmOverloads constructor(
 
     private fun updateMeshVertices() {
         if (drawWidth <= 0f || drawHeight <= 0f) return
-        val headAngle = evaluateHeadAngleRad(elapsedSec)
-        val frontLook = evaluateFrontLookFactor(elapsedSec)
-        val upperLegAngle = evaluateFrontLegAngleRad(elapsedSec, isUpperLeg = true)
-        val lowerLegAngle = evaluateFrontLegAngleRad(elapsedSec, isUpperLeg = false)
-        val gust = 0.72f + 0.28f * sin(elapsedSec * 0.9f)
+        val reactionEnv = if (reactionTimerSec >= 0f) evaluateReactionEnvelope(reactionTimerSec) else 0f
+        val (shakeNormX, shakeNormY) = if (reactionTimerSec >= 0f) {
+            evaluateReactionShakeOffset(reactionTimerSec)
+        } else {
+            0f to 0f
+        }
+        val reactionHeadAngle = if (reactionTimerSec >= 0f) evaluateReactionHeadAngleRad(reactionTimerSec) else 0f
+        val reactionLegAngle = if (reactionTimerSec >= 0f) evaluateReactionLegAngleRad(reactionTimerSec) else 0f
+
+        val headAngle = evaluateHeadAngleRad(elapsedSec) + reactionHeadAngle
+        val frontLook = (evaluateFrontLookFactor(elapsedSec) + reactionEnv * 0.45f).coerceIn(0f, 1f)
+        val upperLegAngle = evaluateFrontLegAngleRad(elapsedSec, isUpperLeg = true) + reactionLegAngle
+        val lowerLegAngle = evaluateFrontLegAngleRad(elapsedSec, isUpperLeg = false) + reactionLegAngle * 0.85f
+        val gust = (0.72f + 0.28f * sin(elapsedSec * 0.9f)) * (1f + 1.55f * reactionEnv)
 
         val headPivotX = drawLeft + 0.365f * drawWidth
         val headPivotY = drawTop + 0.305f * drawHeight
@@ -191,7 +216,16 @@ class AnimatedPotrotiposHorseView @JvmOverloads constructor(
                 var x = baseX
                 var y = baseY
 
-                // 1. Cabeza: mira al frente cada 10s + suave movimiento de relincho/asentimiento
+                // 0. Sacudida completa del cuerpo al tocarlo (sin mover texto POTROTIPOS)
+                if (reactionEnv > 0.001f) {
+                    val bW = bodyWeight(u, v)
+                    if (bW > 0.001f) {
+                        x += shakeNormX * drawWidth * bW
+                        y += shakeNormY * drawHeight * bW
+                    }
+                }
+
+                // 1. Cabeza: mira al frente cada 10s + movimiento de relincho/asentimiento
                 val headW = headWeight(u, v)
                 if (headW > 0.001f) {
                     if (frontLook > 0.001f) {
@@ -231,8 +265,9 @@ class AnimatedPotrotiposHorseView @JvmOverloads constructor(
                     val wave1 = sin(u * 14f - elapsedSec * 3.0f + v * 5.2f)
                     val wave2 = sin(u * 23f - elapsedSec * 4.7f - v * 4.0f)
                     val swayX = cos(u * 12f - elapsedSec * 2.8f + v * 4.0f)
-                    x += maneW * gust * (drawWidth * 0.0085f * swayX)
-                    y += maneW * gust * (drawHeight * 0.023f * wave1 + drawHeight * 0.010f * wave2)
+                    val whip = if (reactionTimerSec >= 0f) sin(reactionTimerSec * 36f + u * 18f) * reactionEnv else 0f
+                    x += maneW * (gust * drawWidth * 0.0085f * swayX + drawWidth * 0.015f * whip)
+                    y += maneW * (gust * (drawHeight * 0.023f * wave1 + drawHeight * 0.010f * wave2) + drawHeight * 0.020f * whip)
                 }
 
                 // 4. Cola ondeando suavemente como seda
@@ -241,8 +276,9 @@ class AnimatedPotrotiposHorseView @JvmOverloads constructor(
                     val wave1 = sin(u * 13f - elapsedSec * 2.7f + v * 6.0f)
                     val wave2 = sin(u * 21f - elapsedSec * 4.4f - v * 3.5f)
                     val swayX = sin(v * 10f - elapsedSec * 2.5f)
-                    x += tailW * gust * (drawWidth * 0.010f * swayX)
-                    y += tailW * gust * (drawHeight * 0.026f * wave1 + drawHeight * 0.011f * wave2)
+                    val whip = if (reactionTimerSec >= 0f) cos(reactionTimerSec * 34f + v * 16f) * reactionEnv else 0f
+                    x += tailW * (gust * drawWidth * 0.010f * swayX + drawWidth * 0.018f * whip)
+                    y += tailW * (gust * (drawHeight * 0.026f * wave1 + drawHeight * 0.011f * wave2) + drawHeight * 0.022f * whip)
                 }
 
                 verts[idx++] = x
@@ -284,6 +320,38 @@ class AnimatedPotrotiposHorseView @JvmOverloads constructor(
     companion object {
         private const val MESH_COLS = 28
         private const val MESH_ROWS = 20
+        const val REACTION_DURATION_SEC = 1.25f
+
+        fun evaluateReactionEnvelope(tSec: Float): Float {
+            if (tSec < 0f || tSec >= REACTION_DURATION_SEC) return 0f
+            val p = (tSec / REACTION_DURATION_SEC).coerceIn(0f, 1f)
+            val attack = smoothStep(p / 0.12f)
+            val decay = 1f - smoothStep((p - 0.18f) / 0.82f)
+            return (attack * decay).coerceIn(0f, 1f)
+        }
+
+        fun evaluateReactionShakeOffset(tSec: Float): Pair<Float, Float> {
+            val env = evaluateReactionEnvelope(tSec)
+            if (env <= 0f) return 0f to 0f
+            val shakeX = 0.022f * env * sin(2.0 * PI * 11.5 * tSec).toFloat()
+            val rearUp = -0.026f * env
+            val bounceY = 0.016f * env * cos(2.0 * PI * 14.0 * tSec).toFloat()
+            return shakeX to (rearUp + bounceY)
+        }
+
+        fun evaluateReactionHeadAngleRad(tSec: Float): Float {
+            val env = evaluateReactionEnvelope(tSec)
+            if (env <= 0f) return 0f
+            val tossUp = -0.19f * env
+            val headShake = 0.11f * env * sin(2.0 * PI * 10.5 * tSec).toFloat()
+            return tossUp + headShake
+        }
+
+        fun evaluateReactionLegAngleRad(tSec: Float): Float {
+            val env = evaluateReactionEnvelope(tSec)
+            if (env <= 0f) return 0f
+            return 0.24f * env * (0.55f + 0.45f * sin(2.0 * PI * 6.5 * tSec).toFloat())
+        }
 
         fun evaluateHeadAngleRad(tSec: Float): Float {
             val cycle = ((tSec % 5.2f) + 5.2f) % 5.2f
@@ -325,6 +393,15 @@ class AnimatedPotrotiposHorseView @JvmOverloads constructor(
             val kick = sin(PI * 4.0 * p - phaseShift).toFloat()
             val lift = if (isUpperLeg) 0.145f else 0.115f
             return lift * env * (0.45f + 0.55f * kick)
+        }
+
+        fun bodyWeight(u: Float, v: Float): Float {
+            if (u < 0.08f || u > 0.93f || v < 0.03f || v > 0.70f) return 0f
+            val leftFade = smoothStep((u - 0.08f) / 0.05f)
+            val rightFade = 1f - smoothStep((u - 0.88f) / 0.05f)
+            val topFade = smoothStep((v - 0.03f) / 0.04f)
+            val bottomFade = 1f - smoothStep((v - 0.63f) / 0.07f)
+            return leftFade * rightFade * topFade * bottomFade
         }
 
         fun headWeight(u: Float, v: Float): Float {

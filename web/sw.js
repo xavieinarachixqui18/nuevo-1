@@ -1,4 +1,4 @@
-const CACHE_NAME = 'status-prototipos-v17';
+const CACHE_NAME = 'status-prototipos-v19';
 const ASSETS = [
   './',
   './index.html',
@@ -29,8 +29,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = event.request.url;
-  if (url.includes('script.google.com')) {
-    event.respondWith(fetch(event.request));
+  if (url.includes('script.google.com') || url.includes('script.googleusercontent.com')) {
+    event.respondWith(fetch(event.request, { cache: 'no-store' }));
     return;
   }
 
