@@ -90,6 +90,7 @@
     <color name="stamp_ingenieria_border">#661E3A8A</color>
     <color name="stamp_ingenieria_text">#AD1E3A8A</color>
 
-    <color name="stamp_ink_white">#FFFFFF</color>
+    <color name="stamp_ink_red">#DC2626</color>
     <color name="stamp_ink_black">#000000</color>
+    <color name="stamp_silhouette_red">#DC2626</color>
 </resources>

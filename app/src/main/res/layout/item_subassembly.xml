@@ -155,6 +155,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
+            android:layout_marginTop="4dp"
             android:layout_marginEnd="2dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:clickable="true"
@@ -165,11 +166,9 @@
             android:paddingStart="4dp"
             android:paddingEnd="2dp"
             android:visibility="gone"
-            app:layout_constraintBottom_toBottomOf="@id/layoutStatusBadge"
+            app:layout_constraintBottom_toBottomOf="@id/ivComponentImage"
             app:layout_constraintEnd_toStartOf="@id/ivChevron"
-            app:layout_constraintHorizontal_bias="1.0"
-            app:layout_constraintStart_toEndOf="@id/layoutStatusBadge"
-            app:layout_constraintTop_toTopOf="@id/layoutStatusBadge"
+            app:layout_constraintTop_toBottomOf="@id/tvComponentName"
             tools:visibility="visible">
 
             <TextView
@@ -202,14 +201,15 @@
             app:layout_constraintTop_toTopOf="parent"
             tools:ignore="ContentDescription" />
 
-        <!-- Translucent Rubber Stamp Overlay for MANUFACTURA / INGENIERIA -->
+        <!-- Translucent Rubber Stamp Overlay replacing DETENIDO badge for MANUFACTURA / INGENIERIA -->
         <TextView
             android:id="@+id/tvStatusStampOverlay"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="4dp"
             android:layout_marginEnd="6dp"
-            android:alpha="0.72"
+            android:alpha="0.78"
             android:clickable="false"
             android:elevation="4dp"
             android:focusable="false"
@@ -222,18 +222,18 @@
             android:paddingTop="2dp"
             android:paddingEnd="7dp"
             android:paddingBottom="2dp"
-            android:rotation="-4.5"
+            android:rotation="-2.5"
             android:textAllCaps="true"
             android:textSize="8.5sp"
             android:textStyle="bold"
             android:visibility="gone"
             app:layout_constrainedWidth="true"
-            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintBottom_toBottomOf="@id/ivComponentImage"
             app:layout_constraintEnd_toStartOf="@id/layoutEntryDateTrigger"
-            app:layout_constraintHorizontal_bias="0.35"
-            app:layout_constraintStart_toStartOf="@id/ivComponentImage"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_goneMarginEnd="16dp"
+            app:layout_constraintHorizontal_bias="0.5"
+            app:layout_constraintStart_toEndOf="@id/ivComponentImage"
+            app:layout_constraintTop_toBottomOf="@id/tvComponentName"
+            app:layout_goneMarginEnd="8dp"
             tools:text="MANUFACTURA LO USARÁ ASÍ, SIN DESVIACIÓN"
             tools:visibility="visible" />
 

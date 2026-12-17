@@ -1125,6 +1125,14 @@ body {
   color: var(--on-surface);
 }
 
+.status-stamp-slot {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .status-stamp-overlay {
   position: absolute;
   top: 50%;
@@ -1141,11 +1149,19 @@ body {
   text-transform: uppercase;
   text-align: center;
   white-space: pre-line;
-  opacity: 0.72;
+  opacity: 0.78;
   pointer-events: none;
   user-select: none;
   z-index: 4;
-  animation: stamp-ink-bw 2.4s ease-in-out infinite;
+  animation: stamp-ink-red-black 2.4s ease-in-out infinite;
+}
+
+.status-stamp-overlay.is-row-stamp {
+  position: static;
+  top: auto;
+  left: auto;
+  transform: rotate(-2.5deg);
+  max-width: 178px;
 }
 
 .status-stamp-overlay.is-detalle-stamp {
@@ -1165,14 +1181,19 @@ body {
   border-color: rgba(30, 58, 138, 0.40);
 }
 
-@keyframes stamp-ink-bw {
+@keyframes stamp-ink-red-black {
   0%, 100% {
-    color: #FFFFFF;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+    color: #DC2626;
+    text-shadow: 0 0 0 rgba(220, 38, 38, 0), 0 0 2px rgba(220, 38, 38, 0.2);
   }
   50% {
     color: #000000;
-    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55);
+    text-shadow:
+      -1px -1px 0 rgba(220, 38, 38, 0.92),
+       1px -1px 0 rgba(220, 38, 38, 0.92),
+      -1px  1px 0 rgba(220, 38, 38, 0.92),
+       1px  1px 0 rgba(220, 38, 38, 0.92),
+       0    0   4px rgba(220, 38, 38, 0.85);
   }
 }
 

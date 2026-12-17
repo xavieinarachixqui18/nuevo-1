@@ -487,10 +487,9 @@ class MainActivity : AppCompatActivity() {
         }
         if (detalleStampAnimator?.isRunning == true) return
         val density = resources.displayMetrics.density
-        val whiteInk = ContextCompat.getColor(this, R.color.stamp_ink_white)
+        val redInk = ContextCompat.getColor(this, R.color.stamp_ink_red)
         val blackInk = ContextCompat.getColor(this, R.color.stamp_ink_black)
-        val darkShadow = Color.argb(125, 0, 0, 0)
-        val lightShadow = Color.argb(125, 255, 255, 255)
+        val redSilhouetteBase = ContextCompat.getColor(this, R.color.stamp_silhouette_red)
         val evaluator = ArgbEvaluator()
 
         detalleStampAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -501,11 +500,18 @@ class MainActivity : AppCompatActivity() {
             addUpdateListener { animator ->
                 val phase = animator.animatedValue as Float
                 val inkFraction = SubassemblyAdapter.evaluateStampInkFraction(phase * 0.5f)
-                val inkColor = evaluator.evaluate(inkFraction, whiteInk, blackInk) as Int
-                val shadowColor = evaluator.evaluate(inkFraction, darkShadow, lightShadow) as Int
+                val inkColor = evaluator.evaluate(inkFraction, redInk, blackInk) as Int
+                val silhouetteAlpha = (245f * inkFraction).toInt().coerceIn(0, 255)
+                val silhouetteColor = Color.argb(
+                    silhouetteAlpha,
+                    Color.red(redSilhouetteBase),
+                    Color.green(redSilhouetteBase),
+                    Color.blue(redSilhouetteBase),
+                )
+                val silhouetteRadius = 3.8f * density * inkFraction
                 for (stampView in detalleStampViews) {
                     stampView.setTextColor(inkColor)
-                    stampView.setShadowLayer(2f * density, 0f, 0.8f * density, shadowColor)
+                    stampView.setShadowLayer(silhouetteRadius, 0f, 0f, silhouetteColor)
                 }
             }
             start()
@@ -830,16 +836,11 @@ class MainActivity : AppCompatActivity() {
                     chipBinding.tvDetalleStampOverlay.text = stampLabelText
                     chipBinding.tvDetalleStampOverlay.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD)
                     chipBinding.tvDetalleStampOverlay.paint.isFakeBoldText = true
-                    chipBinding.tvDetalleStampOverlay.alpha = 0.72f
+                    chipBinding.tvDetalleStampOverlay.alpha = 0.78f
                     chipBinding.tvDetalleStampOverlay.setTextColor(
-                        ContextCompat.getColor(this, R.color.stamp_ink_white),
+                        ContextCompat.getColor(this, R.color.stamp_ink_red),
                     )
-                    chipBinding.tvDetalleStampOverlay.setShadowLayer(
-                        2f * density,
-                        0f,
-                        0.8f * density,
-                        Color.argb(125, 0, 0, 0),
-                    )
+                    chipBinding.tvDetalleStampOverlay.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
                     chipBinding.tvDetalleStampOverlay.background = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
                         cornerRadius = 6f * density

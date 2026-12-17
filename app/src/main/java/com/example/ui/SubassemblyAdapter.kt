@@ -176,12 +176,15 @@ class SubassemblyAdapter(
         private fun bindStatusStamp(context: Context, stampType: StatusStampType) {
             val stampView = binding.tvStatusStampOverlay
             if (stampType == StatusStampType.NONE) {
+                binding.layoutStatusBadge.visibility = View.VISIBLE
                 stampView.visibility = View.GONE
                 stampView.text = ""
                 stampView.background = null
                 stampView.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
                 return
             }
+
+            binding.layoutStatusBadge.visibility = View.GONE
 
             val density = context.resources.displayMetrics.density
             val strokePx = (1.5f * density).roundToInt().coerceAtLeast(2)
@@ -204,9 +207,9 @@ class SubassemblyAdapter(
             stampView.text = context.getString(textRes)
             stampView.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD)
             stampView.paint.isFakeBoldText = true
-            stampView.alpha = 0.72f
-            stampView.setTextColor(ContextCompat.getColor(context, R.color.stamp_ink_white))
-            stampView.setShadowLayer(2f * density, 0f, 0.8f * density, Color.argb(125, 0, 0, 0))
+            stampView.alpha = 0.78f
+            stampView.setTextColor(ContextCompat.getColor(context, R.color.stamp_ink_red))
+            stampView.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
             stampView.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 6f * density
@@ -343,10 +346,9 @@ class SubassemblyAdapter(
             val yellowText = ContextCompat.getColor(context, R.color.status_detenido_pulse_yellow_text)
             val yellowBorder = ContextCompat.getColor(context, R.color.status_detenido_pulse_yellow_border)
 
-            val whiteInk = ContextCompat.getColor(context, R.color.stamp_ink_white)
+            val redInk = ContextCompat.getColor(context, R.color.stamp_ink_red)
             val blackInk = ContextCompat.getColor(context, R.color.stamp_ink_black)
-            val darkShadow = Color.argb(125, 0, 0, 0)
-            val lightShadow = Color.argb(125, 255, 255, 255)
+            val redSilhouetteBase = ContextCompat.getColor(context, R.color.stamp_silhouette_red)
 
             val baseLabel = boundStatusLabel.ifBlank { context.getString(R.string.status_detenido) }
             val altLabel = context.getString(R.string.status_detenido_alt)
@@ -368,35 +370,44 @@ class SubassemblyAdapter(
                     val borderColor = evaluator.evaluate(colorFraction, redBorder, yellowBorder) as Int
 
                     binding.viewStatusStrip.setBackgroundColor(mainColor)
-                    binding.ivStatusIcon.setColorFilter(mainColor)
-                    binding.tvStatusLabel.setTextColor(textColor)
-                    pillDrawable.setColor(bgColor)
-                    pillDrawable.setStroke(strokePx, borderColor)
-                    binding.layoutStatusBadge.scaleX = scale
-                    binding.layoutStatusBadge.scaleY = scale
+                    if (boundStampType == StatusStampType.NONE) {
+                        binding.ivStatusIcon.setColorFilter(mainColor)
+                        binding.tvStatusLabel.setTextColor(textColor)
+                        pillDrawable.setColor(bgColor)
+                        pillDrawable.setStroke(strokePx, borderColor)
+                        binding.layoutStatusBadge.scaleX = scale
+                        binding.layoutStatusBadge.scaleY = scale
 
-                    val showAlt = shouldShowDetenidoAltLabel(cyclePhase)
-                    if (showAlt != isShowingAltDetenidoText) {
-                        isShowingAltDetenidoText = showAlt
-                        binding.tvStatusLabel.text = if (showAlt) altLabel else baseLabel
-                        binding.tvStatusLabel.setTextSize(
-                            TypedValue.COMPLEX_UNIT_SP,
-                            if (showAlt) 8.0f else 12f * 0.8f,
-                        )
+                        val showAlt = shouldShowDetenidoAltLabel(cyclePhase)
+                        if (showAlt != isShowingAltDetenidoText) {
+                            isShowingAltDetenidoText = showAlt
+                            binding.tvStatusLabel.text = if (showAlt) altLabel else baseLabel
+                            binding.tvStatusLabel.setTextSize(
+                                TypedValue.COMPLEX_UNIT_SP,
+                                if (showAlt) 8.0f else 12f * 0.8f,
+                            )
+                        }
                     }
 
                     if (boundStampType != StatusStampType.NONE &&
                         binding.tvStatusStampOverlay.visibility == View.VISIBLE
                     ) {
                         val inkFraction = evaluateStampInkFraction(cyclePhase)
-                        val inkColor = evaluator.evaluate(inkFraction, whiteInk, blackInk) as Int
-                        val shadowColor = evaluator.evaluate(inkFraction, darkShadow, lightShadow) as Int
+                        val inkColor = evaluator.evaluate(inkFraction, redInk, blackInk) as Int
+                        val silhouetteAlpha = (245f * inkFraction).roundToInt().coerceIn(0, 255)
+                        val silhouetteColor = Color.argb(
+                            silhouetteAlpha,
+                            Color.red(redSilhouetteBase),
+                            Color.green(redSilhouetteBase),
+                            Color.blue(redSilhouetteBase),
+                        )
+                        val silhouetteRadius = 3.8f * density * inkFraction
                         binding.tvStatusStampOverlay.setTextColor(inkColor)
                         binding.tvStatusStampOverlay.setShadowLayer(
-                            2f * density,
+                            silhouetteRadius,
                             0f,
-                            0.8f * density,
-                            shadowColor,
+                            0f,
+                            silhouetteColor,
                         )
                     }
                 }

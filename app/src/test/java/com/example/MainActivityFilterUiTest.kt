@@ -283,11 +283,12 @@ class MainActivityFilterUiTest {
     }
 
     @Test
-    fun `MANUFACTURA and INGENIERIA show DETENIDO legend with transparent stamp overlay in list and RESUMEN`() {
+    fun `MANUFACTURA and INGENIERIA replace DETENIDO badge with centered red-black stamp in list and RESUMEN`() {
         val stampService = object : PrototypeApiService {
             override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
                 SubassemblyDto("MANIFOLD", "PR26-009DC", "manufactura", "https://example.com/1.jpg", "JCI", motivo = "Uso autorizado"),
                 SubassemblyDto("VALVULA", "PR26-009DC", "INGENIERÍA", "https://example.com/2.jpg", "JCI", motivo = "Plano vigente"),
+                SubassemblyDto("BRIDA", "PR26-009DC", "DETENIDO", "https://example.com/4.jpg", "JCI", motivo = "Espera ajuste"),
                 SubassemblyDto("SENSOR", "PR26-009DC", "NO REVISADO", "https://example.com/3.jpg", "JCI"),
             )
         }
@@ -322,38 +323,71 @@ class MainActivityFilterUiTest {
         )
         recyclerView.layout(0, 0, 1080, 1920)
 
-        val mfgHolder = recyclerView.findViewHolderForAdapterPosition(0)!!
-        val ingHolder = recyclerView.findViewHolderForAdapterPosition(1)!!
-        val nrHolder = recyclerView.findViewHolderForAdapterPosition(2)!!
+        val holdersByName = (0 until recyclerView.adapter!!.itemCount).associate { idx ->
+            val holder = recyclerView.findViewHolderForAdapterPosition(idx)!!
+            val name = holder.itemView.findViewById<android.widget.TextView>(R.id.tvComponentName).text.toString()
+            name to holder
+        }
 
-        assertEquals("DETENIDO", mfgHolder.itemView.findViewById<android.widget.TextView>(R.id.tvStatusLabel).text.toString())
-        assertEquals("DETENIDO", ingHolder.itemView.findViewById<android.widget.TextView>(R.id.tvStatusLabel).text.toString())
+        val mfgHolder = holdersByName.getValue("MANIFOLD")
+        val ingHolder = holdersByName.getValue("VALVULA")
+        val detenidoHolder = holdersByName.getValue("BRIDA")
+        val nrHolder = holdersByName.getValue("SENSOR")
+
+        val expectedRedInk = androidx.core.content.ContextCompat.getColor(activity, R.color.stamp_ink_red)
+
+        val mfgBadge = mfgHolder.itemView.findViewById<android.view.View>(R.id.layoutStatusBadge)
+        val ingBadge = ingHolder.itemView.findViewById<android.view.View>(R.id.layoutStatusBadge)
+        val detenidoBadge = detenidoHolder.itemView.findViewById<android.view.View>(R.id.layoutStatusBadge)
+        val nrBadge = nrHolder.itemView.findViewById<android.view.View>(R.id.layoutStatusBadge)
+
+        assertEquals(android.view.View.GONE, mfgBadge.visibility)
+        assertEquals(android.view.View.GONE, ingBadge.visibility)
+        assertEquals(android.view.View.VISIBLE, detenidoBadge.visibility)
+        assertEquals(
+            "DETENIDO",
+            detenidoHolder.itemView.findViewById<android.widget.TextView>(R.id.tvStatusLabel).text.toString(),
+        )
+        assertEquals(android.view.View.VISIBLE, nrBadge.visibility)
+        assertEquals(
+            "NO REVISADO",
+            nrHolder.itemView.findViewById<android.widget.TextView>(R.id.tvStatusLabel).text.toString(),
+        )
 
         val mfgStamp = mfgHolder.itemView.findViewById<android.widget.TextView>(R.id.tvStatusStampOverlay)
         val ingStamp = ingHolder.itemView.findViewById<android.widget.TextView>(R.id.tvStatusStampOverlay)
+        val detenidoStamp = detenidoHolder.itemView.findViewById<android.widget.TextView>(R.id.tvStatusStampOverlay)
         val nrStamp = nrHolder.itemView.findViewById<android.widget.TextView>(R.id.tvStatusStampOverlay)
+        val mfgImage = mfgHolder.itemView.findViewById<android.view.View>(R.id.ivComponentImage)
+        val ingImage = ingHolder.itemView.findViewById<android.view.View>(R.id.ivComponentImage)
+        val nrImage = nrHolder.itemView.findViewById<android.view.View>(R.id.ivComponentImage)
         val mfgDateTrigger = mfgHolder.itemView.findViewById<android.view.View>(R.id.layoutEntryDateTrigger)
+        val ingDateTrigger = ingHolder.itemView.findViewById<android.view.View>(R.id.layoutEntryDateTrigger)
 
         assertEquals(android.view.View.VISIBLE, mfgStamp.visibility)
         assertEquals("Manufactura lo usará así, sin desviación", mfgStamp.text.toString())
         assertTrue(mfgStamp.alpha < 0.8f)
+        assertEquals(expectedRedInk, mfgStamp.currentTextColor)
         assertTrue(
             "Expected bold stamp (style=${mfgStamp.typeface?.style})",
             mfgStamp.typeface?.style == android.graphics.Typeface.BOLD || mfgStamp.typeface?.isBold == true,
         )
         assertTrue(
-            "Expected stamp (${mfgStamp.right}) not to cover date button (${mfgDateTrigger.left})",
-            mfgStamp.right <= mfgDateTrigger.left,
+            "Expected stamp (${mfgStamp.left}..${mfgStamp.right}) within slot (${mfgImage.right}..${mfgDateTrigger.left})",
+            mfgStamp.left >= mfgImage.right && mfgStamp.right <= mfgDateTrigger.left,
         )
 
         assertEquals(android.view.View.VISIBLE, ingStamp.visibility)
         assertEquals("Ingeniería lo usará así, sin desviación", ingStamp.text.toString())
+        assertEquals(expectedRedInk, ingStamp.currentTextColor)
+        assertTrue(
+            "Expected Ingenieria stamp (${ingStamp.left}..${ingStamp.right}) within slot (${ingImage.right}..${ingDateTrigger.left})",
+            ingStamp.left >= ingImage.right && ingStamp.right <= ingDateTrigger.left,
+        )
+        assertEquals(android.view.View.GONE, detenidoStamp.visibility)
         assertEquals(android.view.View.GONE, nrStamp.visibility)
 
-        assertTrue(
-            mfgHolder.itemView.findViewById<android.view.View>(R.id.ivComponentImage).width <
-                nrHolder.itemView.findViewById<android.view.View>(R.id.ivComponentImage).width,
-        )
+        assertTrue(mfgImage.width < nrImage.width)
 
         activity.findViewById<android.widget.Button>(R.id.btnDetalle).performClick()
         shadowOf(Looper.getMainLooper()).idle()
@@ -363,6 +397,7 @@ class MainActivityFilterUiTest {
         val detalleStamp = protoCard.findViewById<android.widget.TextView>(R.id.tvDetalleStampOverlay)
         assertEquals(android.view.View.VISIBLE, detalleStamp.visibility)
         assertTrue(detalleStamp.alpha < 0.8f)
+        assertEquals(expectedRedInk, detalleStamp.currentTextColor)
         assertTrue(
             detalleStamp.typeface?.style == android.graphics.Typeface.BOLD || detalleStamp.typeface?.isBold == true,
         )

@@ -836,27 +836,41 @@ function renderComponentsList(components) {
     const statusRow = document.createElement("div");
     statusRow.className = "status-row";
 
-    const badge = document.createElement("div");
-    badge.className = "status-badge";
-    badge.innerHTML = `<svg class="status-badge-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${meta.iconPath}"/></svg>`;
-    const badgeText = document.createElement("span");
-    badgeText.textContent = item.statusLabel;
-    if (item.status === "DETENIDO") {
-      badgeText.className = "detenido-badge-text";
-      badgeText.dataset.baseLabel = item.statusLabel;
+    const hasStamp = Boolean(item.stampType && STAMP_LABELS[item.stampType]);
+    if (hasStamp) {
+      const stampSlot = document.createElement("div");
+      stampSlot.className = "status-stamp-slot";
+
+      const stampEl = document.createElement("div");
+      stampEl.className = `status-stamp-overlay is-row-stamp ${
+        item.stampType === "MANUFACTURA" ? "stamp-manufactura" : "stamp-ingenieria"
+      }`;
+      stampEl.textContent = STAMP_LABELS[item.stampType];
+      stampSlot.appendChild(stampEl);
+      statusRow.appendChild(stampSlot);
+    } else {
+      const badge = document.createElement("div");
+      badge.className = "status-badge";
+      badge.innerHTML = `<svg class="status-badge-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${meta.iconPath}"/></svg>`;
+      const badgeText = document.createElement("span");
+      badgeText.textContent = item.statusLabel;
+      if (item.status === "DETENIDO") {
+        badgeText.className = "detenido-badge-text";
+        badgeText.dataset.baseLabel = item.statusLabel;
+      }
+      badge.appendChild(badgeText);
+      if (item.status === "VALIDADO") {
+        ["sparkle-1", "sparkle-2", "sparkle-3"].forEach((sparkleClass) => {
+          const star = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+          star.setAttribute("viewBox", "0 0 24 24");
+          star.setAttribute("aria-hidden", "true");
+          star.setAttribute("class", `sparkle-star ${sparkleClass}`);
+          star.innerHTML = '<path fill="currentColor" d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z"/>';
+          badge.appendChild(star);
+        });
+      }
+      statusRow.appendChild(badge);
     }
-    badge.appendChild(badgeText);
-    if (item.status === "VALIDADO") {
-      ["sparkle-1", "sparkle-2", "sparkle-3"].forEach((sparkleClass) => {
-        const star = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        star.setAttribute("viewBox", "0 0 24 24");
-        star.setAttribute("aria-hidden", "true");
-        star.setAttribute("class", `sparkle-star ${sparkleClass}`);
-        star.innerHTML = '<path fill="currentColor" d="M12 2L14.2 9.8L22 12L14.2 14.2L12 22L9.8 14.2L2 12L9.8 9.8Z"/>';
-        badge.appendChild(star);
-      });
-    }
-    statusRow.appendChild(badge);
 
     const itemKey = item.historyKey || item.id;
     let dateBtn = null;
@@ -899,16 +913,6 @@ function renderComponentsList(components) {
     row.appendChild(img);
     row.appendChild(info);
     row.appendChild(chevron);
-
-    if (item.stampType && STAMP_LABELS[item.stampType]) {
-      const stampEl = document.createElement("div");
-      stampEl.className = `status-stamp-overlay ${
-        item.stampType === "MANUFACTURA" ? "stamp-manufactura" : "stamp-ingenieria"
-      }`;
-      stampEl.setAttribute("aria-hidden", "true");
-      stampEl.textContent = STAMP_LABELS[item.stampType];
-      row.appendChild(stampEl);
-    }
 
     const historyDropdown = document.createElement("div");
     historyDropdown.className = "history-dropdown";
