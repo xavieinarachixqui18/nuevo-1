@@ -491,16 +491,16 @@ class PrototypeParserAndViewModelTest {
     }
 
     @Test
-    fun `buildMonthlyDetainedSummary returns only months with detained items and lists detained subassemblies`() = runTest {
+    fun `buildMonthlyDetainedSummary returns only months with detained items and lists detained subassemblies with reason`() = runTest {
         val fakeService = object : PrototypeApiService {
             override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
-                SubassemblyDto("PUERTA", "PR26-010DC", "DETENIDO", "https://example.com/10.jpg", "MABE"),
-                SubassemblyDto("VALVULA", "PR26-002DC", "DETENIDO DIMENSIONES", "https://example.com/2.jpg", "MABE"),
-                SubassemblyDto("MANIFOLD", "PR26-003DC", "DETENIDO", "https://example.com/3.jpg", "JCI"),
+                SubassemblyDto("PUERTA", "PR26-010DC", "DETENIDO", "https://example.com/10.jpg", "MABE", motivo = "Falta tornillería"),
+                SubassemblyDto("VALVULA", "PR26-002DC", "DETENIDO DIMENSIONES", "https://example.com/2.jpg", "MABE", motivo = "Barreno fuera de tolerancia"),
+                SubassemblyDto("MANIFOLD", "PR26-003DC", "DETENIDO", "https://example.com/3.jpg", "JCI", motivo = "Pendiente proveedor"),
                 SubassemblyDto("COMPRESOR", "PR26-003DC", "DETENIDO", "https://example.com/3b.jpg", "JCI"),
                 SubassemblyDto("SENSOR", "PR26-004DC", "VALIDADO", "https://example.com/4.jpg", "LG"),
-                SubassemblyDto("MOTOR", "PR26-001EN", "DETENIDO", "https://example.com/1.jpg", "LG"),
-                SubassemblyDto("BOMBA", "PR25-002EN", "DETENIDO", "https://example.com/old.jpg", "MABE"),
+                SubassemblyDto("MOTOR", "PR26-001EN", "DETENIDO", "https://example.com/1.jpg", "LG", motivo = "Ruido en prueba"),
+                SubassemblyDto("BOMBA", "PR25-002EN", "DETENIDO", "https://example.com/old.jpg", "MABE", motivo = "Revisión año previo"),
             )
         }
         val viewModel = MainViewModel(
@@ -517,6 +517,7 @@ class PrototypeParserAndViewModelTest {
         val jan = state.monthlyDetainedSummary.first { it.month.code == "EN" }
         assertEquals(listOf("PR26-001EN"), jan.detainedPrototypes.map { it.prototypeCode })
         assertEquals(listOf("MOTOR"), jan.detainedPrototypes[0].detainedComponents)
+        assertEquals("Ruido en prueba", jan.detainedPrototypes[0].detainedItems[0].reason)
 
         val dec = state.monthlyDetainedSummary.first { it.month.code == "DC" }
         assertEquals(
@@ -524,7 +525,10 @@ class PrototypeParserAndViewModelTest {
             dec.detainedPrototypes.map { it.prototypeCode },
         )
         assertEquals(listOf("VALVULA"), dec.detainedPrototypes[0].detainedComponents)
+        assertEquals("Barreno fuera de tolerancia", dec.detainedPrototypes[0].detainedItems[0].reason)
         assertEquals(listOf("MANIFOLD", "COMPRESOR"), dec.detainedPrototypes[1].detainedComponents)
+        assertEquals("Pendiente proveedor", dec.detainedPrototypes[1].detainedItems[0].reason)
+        assertEquals("", dec.detainedPrototypes[1].detainedItems[1].reason)
         assertEquals(2, dec.detainedPrototypes[1].detainedCount)
 
         viewModel.selectPrototypeFromDetail(2026, dec.month, "PR26-003DC")

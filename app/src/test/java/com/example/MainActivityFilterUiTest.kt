@@ -40,7 +40,7 @@ class MainActivityFilterUiTest {
         val fakeService = object : PrototypeApiService {
             override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
                 SubassemblyDto("MANIFOLD", "PR26-003DC", "VALIDADO", "https://example.com/1.jpg", "MABE"),
-                SubassemblyDto("VALVULA", "PR26-003DC", "DETENIDO", "https://example.com/2.jpg", "MABE"),
+                SubassemblyDto("VALVULA", "PR26-003DC", "DETENIDO", "https://example.com/2.jpg", "MABE", motivo = "Dimensiones fuera de tolerancia"),
                 SubassemblyDto("COMPRESOR", "PR26-003DC", "VALIDADO", "https://example.com/5.jpg", "WHIRLPOOL"),
                 SubassemblyDto("SENSOR", "PR26-001NV", "NO REVISADO", "https://example.com/3.jpg", "LG"),
                 SubassemblyDto("BOMBA", "PR25-002EN", "VALIDADO", "https://example.com/4.jpg", "MABE"),
@@ -263,10 +263,10 @@ class MainActivityFilterUiTest {
             "PR26-003DC",
             protoCard.findViewById<android.widget.TextView>(R.id.tvPrototypeCodeChip).text.toString(),
         )
-        assertTrue(
+        val subassembliesText =
             protoCard.findViewById<android.widget.TextView>(R.id.tvDetainedSubassemblies).text.toString()
-                .contains("VALVULA"),
-        )
+        assertTrue(subassembliesText.contains("VALVULA"))
+        assertTrue(subassembliesText.contains("Dimensiones fuera de tolerancia"))
 
         btnDetalleBack.performClick()
         shadowOf(Looper.getMainLooper()).idle()

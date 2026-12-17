@@ -41,13 +41,20 @@ data class SubassemblyItem(
     val cliente: String = "SIN CLIENTE",
     val entryDate: String = "",
     val statusHistory: List<StatusHistoryEntry> = emptyList(),
+    val detainReason: String = "",
+)
+
+data class DetainedComponentDetail(
+    val componentName: String,
+    val reason: String = "",
 )
 
 data class DetainedPrototypeSummary(
     val prototypeCode: String,
     val month: MonthInfo,
-    val detainedComponents: List<String>,
-    val detainedCount: Int = detainedComponents.size,
+    val detainedItems: List<DetainedComponentDetail>,
+    val detainedComponents: List<String> = detainedItems.map { it.componentName },
+    val detainedCount: Int = detainedItems.size,
 )
 
 data class MonthlyDetainedSummary(
@@ -167,11 +174,16 @@ object PrototypeParser {
                 .filter { it.month.code == month.code }
                 .groupBy { it.prototypeCode }
                 .map { (code, list) ->
+                    val itemsWithReason = list.map {
+                        DetainedComponentDetail(
+                            componentName = it.componentName,
+                            reason = it.detainReason.trim(),
+                        )
+                    }
                     DetainedPrototypeSummary(
                         prototypeCode = code,
                         month = month,
-                        detainedComponents = list.map { it.componentName },
-                        detainedCount = list.size,
+                        detainedItems = itemsWithReason,
                     )
                 }
                 .sortedWith(

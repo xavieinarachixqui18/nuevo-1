@@ -10,6 +10,11 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import android.graphics.Typeface
 import android.view.View
 import android.view.Window
 import android.view.animation.LinearInterpolator
@@ -657,6 +662,10 @@ class MainActivity : AppCompatActivity() {
         val chipBgColor = ContextCompat.getColor(this, R.color.status_detenido_bg)
         val chipBorderColor = ContextCompat.getColor(this, R.color.status_detenido_border)
         val cardBorderColor = ContextCompat.getColor(this, R.color.md_theme_outlineVariant)
+        val compColor = ContextCompat.getColor(this, R.color.md_theme_onSurface)
+        val reasonColor = ContextCompat.getColor(this, R.color.status_detenido_text)
+        val mutedReasonColor = ContextCompat.getColor(this, R.color.md_theme_onSurfaceVariant)
+        val noReasonLabel = getString(R.string.detail_no_reason)
 
         binding.tvDetalleEmptyYear.visibility = if (summary.isEmpty()) View.VISIBLE else View.GONE
         binding.layoutDetalleMonthsList.removeAllViews()
@@ -688,10 +697,53 @@ class MainActivity : AppCompatActivity() {
                     setStroke(strokePx, chipBorderColor)
                 }
                 chipBinding.tvPrototypeCodeChip.text = protoSummary.prototypeCode
-                chipBinding.tvDetainedSubassemblies.text =
-                    protoSummary.detainedComponents.joinToString("\n") { "• $it" }
+
+                val builder = SpannableStringBuilder()
+                protoSummary.detainedItems.forEachIndexed { index, detail ->
+                    if (index > 0) builder.append("\n")
+                    val compStart = builder.length
+                    builder.append("• ").append(detail.componentName.uppercase())
+                    val compEnd = builder.length
+                    builder.setSpan(
+                        StyleSpan(Typeface.BOLD),
+                        compStart,
+                        compEnd,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
+                    builder.setSpan(
+                        ForegroundColorSpan(compColor),
+                        compStart,
+                        compEnd,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
+
+                    builder.append(" — ")
+                    val reasonStart = builder.length
+                    val hasReason = detail.reason.isNotBlank()
+                    val reasonText = if (hasReason) detail.reason else noReasonLabel
+                    builder.append(reasonText)
+                    val reasonEnd = builder.length
+                    builder.setSpan(
+                        StyleSpan(if (hasReason) Typeface.BOLD else Typeface.ITALIC),
+                        reasonStart,
+                        reasonEnd,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
+                    builder.setSpan(
+                        ForegroundColorSpan(if (hasReason) reasonColor else mutedReasonColor),
+                        reasonStart,
+                        reasonEnd,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
+                }
+                chipBinding.tvDetainedSubassemblies.text = builder
+
                 chipBinding.root.contentDescription =
-                    "${protoSummary.prototypeCode} ${getString(R.string.status_detenido)}: ${protoSummary.detainedComponents.joinToString(", ")}"
+                    "${protoSummary.prototypeCode} ${getString(R.string.status_detenido)}: " +
+                    protoSummary.detainedItems.joinToString(", ") {
+                        val r = it.reason.ifBlank { noReasonLabel }
+                        "${it.componentName} ($r)"
+                    }
                 chipBinding.root.setOnClickListener {
                     if (detailYear != null) {
                         viewModel.selectPrototypeFromDetail(

@@ -1094,10 +1094,33 @@ body {
   margin: 0;
   padding-left: 16px;
   font-size: 12px;
+  line-height: 1.5;
+  color: var(--on-surface);
+}
+
+.detalle-subassembly-row {
+  margin-top: 2px;
+}
+
+.detalle-comp-name {
   font-weight: 700;
-  line-height: 1.45;
   text-transform: uppercase;
   color: var(--on-surface);
+}
+
+.detalle-comp-sep {
+  color: var(--on-surface-variant);
+}
+
+.detalle-comp-reason {
+  font-weight: 700;
+  color: var(--detenido-main);
+}
+
+.detalle-comp-reason.is-empty {
+  font-weight: 500;
+  font-style: italic;
+  color: var(--on-surface-variant);
 }
 
 .detalle-empty-year {

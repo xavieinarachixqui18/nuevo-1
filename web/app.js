@@ -320,6 +320,7 @@ function loadCachedData() {
         statusLabel: finalLabel,
         entryDate: trimmedEntryDate,
         statusHistory: finalHistory,
+        detainReason: typeof item.detainReason === "string" ? item.detainReason.trim() : "",
         imageCandidates: buildImageCandidates(item.rawImageUrl),
       };
     });
@@ -345,6 +346,7 @@ function saveCachedData(items, lastUpdatedTime) {
       cliente: item.cliente,
       entryDate: item.entryDate || "",
       statusHistory: Array.isArray(item.statusHistory) ? item.statusHistory : [],
+      detainReason: item.detainReason || "",
       rawImageUrl: item.rawImageUrl,
     }));
     localStorage.setItem(
@@ -502,16 +504,23 @@ function buildMonthlyDetainedSummary(items, year) {
       if (!byProto.has(item.prototypeCode)) {
         byProto.set(item.prototypeCode, []);
       }
-      byProto.get(item.prototypeCode).push(item.componentName);
+      byProto.get(item.prototypeCode).push(item);
     }
     if (byProto.size === 0) continue;
     const detainedPrototypes = [...byProto.entries()]
-      .map(([prototypeCode, detainedComponents]) => ({
-        prototypeCode,
-        month,
-        detainedComponents,
-        detainedCount: detainedComponents.length,
-      }))
+      .map(([prototypeCode, detainedItems]) => {
+        const mappedItems = detainedItems.map((entry) => ({
+          componentName: entry.componentName,
+          reason: String(entry.detainReason || "").trim(),
+        }));
+        return {
+          prototypeCode,
+          month,
+          detainedItems: mappedItems,
+          detainedComponents: mappedItems.map((entry) => entry.componentName),
+          detainedCount: mappedItems.length,
+        };
+      })
       .sort((a, b) => {
         const seqDiff =
           extractPrototypeSequence(a.prototypeCode) -
@@ -977,9 +986,12 @@ function renderDetalleView() {
       const cardBtn = document.createElement("button");
       cardBtn.type = "button";
       cardBtn.className = "detalle-proto-card";
+      const ariaDetails = proto.detainedItems
+        .map((entry) => `${entry.componentName} (${entry.reason || "Sin motivo especificado"})`)
+        .join(", ");
       cardBtn.setAttribute(
         "aria-label",
-        `${proto.prototypeCode} DETENIDO: ${proto.detainedComponents.join(", ")}`
+        `${proto.prototypeCode} DETENIDO: ${ariaDetails}`
       );
 
       const chipEl = document.createElement("span");
@@ -989,9 +1001,26 @@ function renderDetalleView() {
 
       const listEl = document.createElement("ul");
       listEl.className = "detalle-subassemblies-list";
-      for (const compName of proto.detainedComponents) {
+      for (const detail of proto.detainedItems) {
         const li = document.createElement("li");
-        li.textContent = compName;
+        li.className = "detalle-subassembly-row";
+
+        const compSpan = document.createElement("span");
+        compSpan.className = "detalle-comp-name";
+        compSpan.textContent = detail.componentName;
+
+        const sepSpan = document.createElement("span");
+        sepSpan.className = "detalle-comp-sep";
+        sepSpan.textContent = " — ";
+
+        const reasonSpan = document.createElement("span");
+        const hasReason = Boolean(detail.reason);
+        reasonSpan.className = "detalle-comp-reason" + (hasReason ? "" : " is-empty");
+        reasonSpan.textContent = hasReason ? detail.reason : "Sin motivo especificado";
+
+        li.appendChild(compSpan);
+        li.appendChild(sepSpan);
+        li.appendChild(reasonSpan);
         listEl.appendChild(li);
       }
       cardBtn.appendChild(listEl);
@@ -1103,6 +1132,7 @@ function hasItemsContentChanged(prevItems, nextItems) {
       a.cliente !== b.cliente ||
       a.rawImageUrl !== b.rawImageUrl ||
       a.entryDate !== b.entryDate ||
+      (a.detainReason || "") !== (b.detainReason || "") ||
       aHist.length !== bHist.length
     ) {
       return true;
@@ -1183,6 +1213,17 @@ async function fetchData({ silent = false } = {}) {
         : [];
       const serverEntryDate =
         String(dto.fechaCambio || "").trim() || (serverHistory[0]?.date || "");
+      const detainReason = String(
+        dto.motivo ??
+          dto.Motivo ??
+          dto.MOTIVO ??
+          dto.motivoDetencion ??
+          dto.motivo_detencion ??
+          dto.razon ??
+          dto.observacion ??
+          dto.observaciones ??
+          ""
+      ).trim();
       items.push({
         id: `${parsed.prototypeCode}_${rawComp}_${index}`,
         componentName: rawComp || "SIN NOMBRE",
@@ -1195,6 +1236,7 @@ async function fetchData({ silent = false } = {}) {
         entryDate: "",
         serverEntryDate,
         serverHistory,
+        detainReason,
         rawImageUrl: String(dto.imagen || "").trim(),
         imageCandidates: buildImageCandidates(dto.imagen),
       });

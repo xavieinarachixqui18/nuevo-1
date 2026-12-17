@@ -53,6 +53,7 @@ internal data class CachedSubassemblyRecord(
     val cliente: String = "SIN CLIENTE",
     val entryDate: String = "",
     val statusHistory: List<CachedStatusHistoryRecord> = emptyList(),
+    val detainReason: String = "",
 )
 
 @JsonClass(generateAdapter = true)
@@ -224,6 +225,7 @@ class DataStoreFilterPreferences(
                 cliente = record.cliente,
                 entryDate = trimmedEntryDate,
                 statusHistory = restoredHistory,
+                detainReason = record.detainReason.trim(),
             )
         }
         return CachedSubassembliesSnapshot(
@@ -256,6 +258,7 @@ class DataStoreFilterPreferences(
                             date = historyEntry.date,
                         )
                     },
+                    detainReason = item.detainReason,
                 )
             },
         )

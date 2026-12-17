@@ -53,6 +53,7 @@ class SubassemblyRepository(
                     cliente = clienteName,
                     entryDate = serverEntryDate,
                     statusHistory = serverHistory,
+                    detainReason = dto.resolvedMotivo(),
                 )
             }
         }

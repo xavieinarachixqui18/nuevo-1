@@ -45,6 +45,22 @@ data class SubassemblyDto(
     val fechaCambio: String? = null,
     @Json(name = "historial")
     val historial: List<StatusHistoryDto>? = null,
+    @Json(name = "motivo")
+    val motivo: String? = null,
+    @Json(name = "Motivo")
+    val motivoCapitalized: String? = null,
+    @Json(name = "MOTIVO")
+    val motivoUppercase: String? = null,
+    @Json(name = "motivoDetencion")
+    val motivoDetencion: String? = null,
+    @Json(name = "motivo_detencion")
+    val motivoDetencionSnake: String? = null,
+    @Json(name = "razon")
+    val razon: String? = null,
+    @Json(name = "observacion")
+    val observacion: String? = null,
+    @Json(name = "observaciones")
+    val observaciones: String? = null,
 ) {
     fun resolvedCliente(): String =
         (cliente?.takeIf { it.isNotBlank() }
@@ -67,6 +83,20 @@ data class SubassemblyDto(
             date,
             timestamp,
             timestampCapitalized,
+        ).firstOrNull { !it.isNullOrBlank() }
+            ?.trim()
+            .orEmpty()
+
+    fun resolvedMotivo(): String =
+        listOf(
+            motivo,
+            motivoCapitalized,
+            motivoUppercase,
+            motivoDetencion,
+            motivoDetencionSnake,
+            razon,
+            observacion,
+            observaciones,
         ).firstOrNull { !it.isNullOrBlank() }
             ?.trim()
             .orEmpty()
