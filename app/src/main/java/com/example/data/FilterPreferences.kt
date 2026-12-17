@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.MonthInfo
 import com.example.domain.PrototypeParser
 import com.example.domain.StatusHistoryEntry
+import com.example.domain.StatusStampType
 import com.example.domain.SubassemblyItem
 import com.example.domain.ValidationStatus
 import com.squareup.moshi.JsonClass
@@ -54,6 +55,7 @@ internal data class CachedSubassemblyRecord(
     val entryDate: String = "",
     val statusHistory: List<CachedStatusHistoryRecord> = emptyList(),
     val detainReason: String = "",
+    val statusStampName: String = StatusStampType.NONE.name,
 )
 
 @JsonClass(generateAdapter = true)
@@ -209,6 +211,9 @@ class DataStoreFilterPreferences(
                     emptyList()
                 }
             }
+            val restoredStampType = runCatching {
+                StatusStampType.valueOf(record.statusStampName)
+            }.getOrDefault(StatusStampType.NONE)
             SubassemblyItem(
                 id = record.id,
                 componentName = record.componentName,
@@ -226,6 +231,7 @@ class DataStoreFilterPreferences(
                 entryDate = trimmedEntryDate,
                 statusHistory = restoredHistory,
                 detainReason = record.detainReason.trim(),
+                statusStampType = restoredStampType,
             )
         }
         return CachedSubassembliesSnapshot(
@@ -259,6 +265,7 @@ class DataStoreFilterPreferences(
                         )
                     },
                     detainReason = item.detainReason,
+                    statusStampName = item.statusStampType.name,
                 )
             },
         )

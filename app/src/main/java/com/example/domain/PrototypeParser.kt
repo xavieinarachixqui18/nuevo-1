@@ -23,6 +23,12 @@ enum class ValidationStatus {
     OTRO,
 }
 
+enum class StatusStampType {
+    NONE,
+    MANUFACTURA,
+    INGENIERIA,
+}
+
 data class StatusHistoryEntry(
     val status: ValidationStatus,
     val statusLabel: String,
@@ -42,11 +48,13 @@ data class SubassemblyItem(
     val entryDate: String = "",
     val statusHistory: List<StatusHistoryEntry> = emptyList(),
     val detainReason: String = "",
+    val statusStampType: StatusStampType = StatusStampType.NONE,
 )
 
 data class DetainedComponentDetail(
     val componentName: String,
     val reason: String = "",
+    val stampType: StatusStampType = StatusStampType.NONE,
 )
 
 data class DetainedPrototypeSummary(
@@ -55,7 +63,10 @@ data class DetainedPrototypeSummary(
     val detainedItems: List<DetainedComponentDetail>,
     val detainedComponents: List<String> = detainedItems.map { it.componentName },
     val detainedCount: Int = detainedItems.size,
-)
+) {
+    val stampTypes: List<StatusStampType>
+        get() = detainedItems.map { it.stampType }.filter { it != StatusStampType.NONE }.distinct()
+}
 
 data class MonthlyDetainedSummary(
     val month: MonthInfo,
@@ -111,17 +122,34 @@ object PrototypeParser {
             return ValidationStatus.OTRO to "SIN ESTATUS"
         }
 
-        val normalized = Normalizer.normalize(rawUpper, Normalizer.Form.NFD)
-            .replace(diacriticsRegex, "")
-            .replace(separatorRegex, " ")
-            .trim()
+        val normalized = normalizeStatusToken(rawUpper)
 
         return when (normalized) {
             "VALIDADO" -> ValidationStatus.VALIDADO to "VALIDADO"
             "NO REVISADO" -> ValidationStatus.NO_REVISADO to "NO REVISADO"
-            "DETENIDO", "DETENIDO DIMENSIONES" -> ValidationStatus.DETENIDO to "DETENIDO"
+            "DETENIDO",
+            "DETENIDO DIMENSIONES",
+            "MANUFACTURA",
+            "INGENIERIA" -> ValidationStatus.DETENIDO to "DETENIDO"
             else -> ValidationStatus.OTRO to rawUpper
         }
+    }
+
+    fun parseStatusStamp(rawStatus: String?): StatusStampType {
+        val rawUpper = rawStatus?.trim()?.uppercase().orEmpty()
+        if (rawUpper.isEmpty()) return StatusStampType.NONE
+        return when (normalizeStatusToken(rawUpper)) {
+            "MANUFACTURA" -> StatusStampType.MANUFACTURA
+            "INGENIERIA" -> StatusStampType.INGENIERIA
+            else -> StatusStampType.NONE
+        }
+    }
+
+    private fun normalizeStatusToken(rawUpper: String): String {
+        return Normalizer.normalize(rawUpper, Normalizer.Form.NFD)
+            .replace(diacriticsRegex, "")
+            .replace(separatorRegex, " ")
+            .trim()
     }
 
     fun parseEntryDate(rawDate: String?): String {
@@ -178,6 +206,7 @@ object PrototypeParser {
                         DetainedComponentDetail(
                             componentName = it.componentName,
                             reason = it.detainReason.trim(),
+                            stampType = it.statusStampType,
                         )
                     }
                     DetainedPrototypeSummary(

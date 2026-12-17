@@ -21,6 +21,7 @@ import com.example.R
 import com.example.databinding.ItemStatusHistoryEntryBinding
 import com.example.databinding.ItemSubassemblyBinding
 import com.example.domain.StatusHistoryEntry
+import com.example.domain.StatusStampType
 import com.example.domain.SubassemblyItem
 import com.example.domain.ValidationStatus
 
@@ -155,10 +156,51 @@ class SubassemblyAdapter(
             }
 
             startStatusAnimationIfNeeded()
+            bindStatusStamp(context, item.statusStampType)
 
             binding.root.setOnClickListener {
                 onItemClick(item)
             }
+        }
+
+        private fun bindStatusStamp(context: Context, stampType: StatusStampType) {
+            val stampView = binding.tvStatusStampOverlay
+            if (stampType == StatusStampType.NONE) {
+                stampView.visibility = View.GONE
+                stampView.text = ""
+                stampView.background = null
+                return
+            }
+
+            val density = context.resources.displayMetrics.density
+            val strokePx = (1.5f * density).roundToInt().coerceAtLeast(2)
+            val (textRes, bgRes, borderRes, textColorRes) = when (stampType) {
+                StatusStampType.MANUFACTURA -> StampPalette(
+                    R.string.status_stamp_manufactura,
+                    R.color.stamp_manufactura_bg,
+                    R.color.stamp_manufactura_border,
+                    R.color.stamp_manufactura_text,
+                )
+
+                StatusStampType.INGENIERIA -> StampPalette(
+                    R.string.status_stamp_ingenieria,
+                    R.color.stamp_ingenieria_bg,
+                    R.color.stamp_ingenieria_border,
+                    R.color.stamp_ingenieria_text,
+                )
+
+                StatusStampType.NONE -> return
+            }
+
+            stampView.text = context.getString(textRes)
+            stampView.setTextColor(ContextCompat.getColor(context, textColorRes))
+            stampView.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 6f * density
+                setColor(ContextCompat.getColor(context, bgRes))
+                setStroke(strokePx, ContextCompat.getColor(context, borderRes), 7f * density, 3f * density)
+            }
+            stampView.visibility = View.VISIBLE
         }
 
         private fun applyRowSizing(isCompact: Boolean) {
@@ -390,6 +432,13 @@ class SubassemblyAdapter(
             hideSparkleStars()
         }
     }
+
+    private data class StampPalette(
+        val textRes: Int,
+        val bgColorRes: Int,
+        val borderColorRes: Int,
+        val textColorRes: Int,
+    )
 
     private data class StatusStyle(
         val mainColorRes: Int,

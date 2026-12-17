@@ -48,6 +48,7 @@ import com.example.databinding.ItemDetalleMonthRowBinding
 import com.example.databinding.ItemDetallePrototypeChipBinding
 import com.example.domain.MonthInfo
 import com.example.domain.MonthlyDetainedSummary
+import com.example.domain.StatusStampType
 import com.example.domain.SubassemblyItem
 import com.example.ui.MainUiState
 import com.example.ui.MainViewModel
@@ -752,12 +753,73 @@ class MainActivity : AppCompatActivity() {
                 }
                 chipBinding.tvDetainedSubassemblies.text = builder
 
+                val stampTypes = protoSummary.stampTypes
+                if (stampTypes.isEmpty()) {
+                    chipBinding.tvDetalleStampOverlay.visibility = View.GONE
+                    chipBinding.tvDetalleStampOverlay.text = ""
+                    chipBinding.tvDetalleStampOverlay.background = null
+                } else {
+                    val stampLabelText = stampTypes.joinToString("\n") { stampType ->
+                        when (stampType) {
+                            StatusStampType.MANUFACTURA -> getString(R.string.status_stamp_manufactura)
+                            StatusStampType.INGENIERIA -> getString(R.string.status_stamp_ingenieria)
+                            StatusStampType.NONE -> ""
+                        }
+                    }
+                    val primaryStamp = stampTypes.first()
+                    val (bgRes, borderRes, textColorRes) = when (primaryStamp) {
+                        StatusStampType.MANUFACTURA -> Triple(
+                            R.color.stamp_manufactura_bg,
+                            R.color.stamp_manufactura_border,
+                            R.color.stamp_manufactura_text,
+                        )
+
+                        StatusStampType.INGENIERIA -> Triple(
+                            R.color.stamp_ingenieria_bg,
+                            R.color.stamp_ingenieria_border,
+                            R.color.stamp_ingenieria_text,
+                        )
+
+                        StatusStampType.NONE -> Triple(
+                            R.color.stamp_manufactura_bg,
+                            R.color.stamp_manufactura_border,
+                            R.color.stamp_manufactura_text,
+                        )
+                    }
+                    val stampStrokePx = (1.5f * density).toInt().coerceAtLeast(2)
+                    chipBinding.tvDetalleStampOverlay.text = stampLabelText
+                    chipBinding.tvDetalleStampOverlay.setTextColor(ContextCompat.getColor(this, textColorRes))
+                    chipBinding.tvDetalleStampOverlay.background = GradientDrawable().apply {
+                        shape = GradientDrawable.RECTANGLE
+                        cornerRadius = 6f * density
+                        setColor(ContextCompat.getColor(this@MainActivity, bgRes))
+                        setStroke(
+                            stampStrokePx,
+                            ContextCompat.getColor(this@MainActivity, borderRes),
+                            7f * density,
+                            3f * density,
+                        )
+                    }
+                    chipBinding.tvDetalleStampOverlay.visibility = View.VISIBLE
+                }
+
+                val stampCdSuffix = if (stampTypes.isEmpty()) {
+                    ""
+                } else {
+                    " • " + stampTypes.joinToString(" / ") { stampType ->
+                        when (stampType) {
+                            StatusStampType.MANUFACTURA -> getString(R.string.status_stamp_manufactura)
+                            StatusStampType.INGENIERIA -> getString(R.string.status_stamp_ingenieria)
+                            StatusStampType.NONE -> ""
+                        }
+                    }
+                }
                 chipBinding.root.contentDescription =
                     "${protoSummary.prototypeCode} ${getString(R.string.status_detenido)}: " +
                     protoSummary.detainedItems.joinToString(", ") {
                         val r = it.reason.ifBlank { noReasonLabel }
                         "${it.componentName} ($r)"
-                    }
+                    } + stampCdSuffix
                 chipBinding.root.setOnClickListener {
                     if (detailYear != null) {
                         viewModel.selectPrototypeFromDetail(

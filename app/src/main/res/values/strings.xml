@@ -61,4 +61,6 @@
     <string name="detail_no_reason">Sin motivo especificado</string>
     <string name="detail_total_format">%1$d prototipos • %2$d subensambles detenidos</string>
     <string name="cd_back">Volver a la pantalla principal</string>
+    <string name="status_stamp_manufactura">Manufactura lo usará así, sin desviación</string>
+    <string name="status_stamp_ingenieria">Ingeniería lo usará así, sin desviación</string>
 </resources>

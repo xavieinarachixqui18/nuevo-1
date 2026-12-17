@@ -15,6 +15,7 @@ import com.example.data.remote.SystemQueretaroTimeProvider
 import com.example.data.remote.TimeApiZoneDto
 import com.example.data.remote.UpdateCheckResult
 import com.example.domain.PrototypeParser
+import com.example.domain.StatusStampType
 import com.example.domain.ValidationStatus
 import com.example.ui.MainViewModel
 import com.example.ui.UpdateFeedback
@@ -75,7 +76,7 @@ class PrototypeParserAndViewModelTest {
     }
 
     @Test
-    fun `parse status maps VALIDADO, NO REVISADO, and DETENIDO`() {
+    fun `parse status maps VALIDADO, NO REVISADO, DETENIDO, MANUFACTURA, and INGENIERIA`() {
         assertEquals(ValidationStatus.VALIDADO to "VALIDADO", PrototypeParser.parseStatus("VALIDADO"))
         assertEquals(ValidationStatus.NO_REVISADO to "NO REVISADO", PrototypeParser.parseStatus("NO REVISADO"))
         assertEquals(ValidationStatus.DETENIDO to "DETENIDO", PrototypeParser.parseStatus("DETENIDO"))
@@ -84,9 +85,23 @@ class PrototypeParserAndViewModelTest {
             PrototypeParser.parseStatus("DETENIDO DIMENSIONES"),
         )
         assertEquals(
+            ValidationStatus.DETENIDO to "DETENIDO",
+            PrototypeParser.parseStatus("MANUFACTURA"),
+        )
+        assertEquals(
+            ValidationStatus.DETENIDO to "DETENIDO",
+            PrototypeParser.parseStatus("ingeniería"),
+        )
+        assertEquals(
             ValidationStatus.OTRO to "ACTUALIZACIÓN INGENIERÍA",
             PrototypeParser.parseStatus("ACTUALIZACIÓN INGENIERÍA"),
         )
+
+        assertEquals(StatusStampType.MANUFACTURA, PrototypeParser.parseStatusStamp("manufactura"))
+        assertEquals(StatusStampType.INGENIERIA, PrototypeParser.parseStatusStamp("INGENIERÍA"))
+        assertEquals(StatusStampType.INGENIERIA, PrototypeParser.parseStatusStamp("ingenieria"))
+        assertEquals(StatusStampType.NONE, PrototypeParser.parseStatusStamp("DETENIDO"))
+        assertEquals(StatusStampType.NONE, PrototypeParser.parseStatusStamp("VALIDADO"))
     }
 
     @Test
@@ -614,6 +629,39 @@ class PrototypeParserAndViewModelTest {
         val pcm = com.example.audio.HorseNeighPlayer.synthesizeNeighSamples()
         assertTrue(pcm.size > com.example.audio.HorseNeighPlayer.SAMPLE_RATE)
         assertTrue(pcm.any { kotlin.math.abs(it.toInt()) > 5000 })
+    }
+
+    @Test
+    fun `MANUFACTURA and INGENIERIA map to DETENIDO counters and preserve stamps in monthly summary`() = runTest {
+        val fakeService = object : PrototypeApiService {
+            override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
+                SubassemblyDto("CABECERA", "PR26-005DC", "manufactura", "https://example.com/1.jpg", "JCI", motivo = "Tolerancia menor"),
+                SubassemblyDto("TUBO", "PR26-006DC", "INGENIERÍA", "https://example.com/2.jpg", "NIDEC", motivo = "Ajuste de plano"),
+                SubassemblyDto("ALETAS", "PR26-005DC", "VALIDADO", "https://example.com/3.jpg", "JCI"),
+            )
+        }
+        val viewModel = MainViewModel(
+            repository = SubassemblyRepository(fakeService, testDispatcher),
+            filterPreferences = InMemoryFilterPreferences(),
+        )
+        advanceUntilIdle()
+
+        viewModel.selectYear(2026)
+        viewModel.selectMonth(viewModel.uiState.value.availableMonths.first { it.code == "DC" })
+        viewModel.selectPrototype("PR26-005DC")
+
+        val state = viewModel.uiState.value
+        assertEquals(1, state.validadoCount)
+        assertEquals(1, state.detenidoCount)
+        val mfgItem = state.filteredComponents.first { it.componentName == "CABECERA" }
+        assertEquals(ValidationStatus.DETENIDO, mfgItem.status)
+        assertEquals("DETENIDO", mfgItem.statusLabel)
+        assertEquals(StatusStampType.MANUFACTURA, mfgItem.statusStampType)
+
+        val dec = state.monthlyDetainedSummary.single()
+        assertEquals(listOf("PR26-005DC", "PR26-006DC"), dec.detainedPrototypes.map { it.prototypeCode })
+        assertEquals(listOf(StatusStampType.MANUFACTURA), dec.detainedPrototypes[0].stampTypes)
+        assertEquals(listOf(StatusStampType.INGENIERIA), dec.detainedPrototypes[1].stampTypes)
     }
 }
 

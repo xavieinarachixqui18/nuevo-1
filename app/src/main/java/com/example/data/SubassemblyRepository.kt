@@ -26,6 +26,7 @@ class SubassemblyRepository(
 
                 val parsed = PrototypeParser.parsePrototypeCode(rawPrototype) ?: return@mapIndexedNotNull null
                 val (status, statusLabel) = PrototypeParser.parseStatus(dto.estatus)
+                val statusStampType = PrototypeParser.parseStatusStamp(dto.estatus)
                 val normalizedImageUrl = normalizeImageUrl(dto.imagen)
                 val clienteName = dto.resolvedCliente().ifEmpty { "SIN CLIENTE" }
                 val serverHistory = dto.historial.orEmpty().mapNotNull { entry ->
@@ -54,6 +55,7 @@ class SubassemblyRepository(
                     entryDate = serverEntryDate,
                     statusHistory = serverHistory,
                     detainReason = dto.resolvedMotivo(),
+                    statusStampType = statusStampType,
                 )
             }
         }

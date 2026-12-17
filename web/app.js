@@ -52,10 +52,15 @@ function parsePrototypeCode(rawCode) {
   };
 }
 
+const STAMP_LABELS = {
+  MANUFACTURA: "Manufactura lo usará así, sin desviación",
+  INGENIERIA: "Ingeniería lo usará así, sin desviación",
+};
+
 function parseStatus(rawStatus) {
   const rawUpper = String(rawStatus || "").trim().toUpperCase();
   if (!rawUpper) {
-    return { status: "OTRO", label: "SIN ESTATUS" };
+    return { status: "OTRO", label: "SIN ESTATUS", stampType: "NONE" };
   }
   const normalized = rawUpper
     .normalize("NFD")
@@ -64,15 +69,21 @@ function parseStatus(rawStatus) {
     .trim();
 
   if (normalized === "VALIDADO") {
-    return { status: "VALIDADO", label: "VALIDADO" };
+    return { status: "VALIDADO", label: "VALIDADO", stampType: "NONE" };
   }
   if (normalized === "NO REVISADO") {
-    return { status: "NO_REVISADO", label: "NO REVISADO" };
+    return { status: "NO_REVISADO", label: "NO REVISADO", stampType: "NONE" };
   }
   if (normalized === "DETENIDO" || normalized === "DETENIDO DIMENSIONES") {
-    return { status: "DETENIDO", label: "DETENIDO" };
+    return { status: "DETENIDO", label: "DETENIDO", stampType: "NONE" };
   }
-  return { status: "OTRO", label: rawUpper };
+  if (normalized === "MANUFACTURA") {
+    return { status: "DETENIDO", label: "DETENIDO", stampType: "MANUFACTURA" };
+  }
+  if (normalized === "INGENIERIA") {
+    return { status: "DETENIDO", label: "DETENIDO", stampType: "INGENIERIA" };
+  }
+  return { status: "OTRO", label: rawUpper, stampType: "NONE" };
 }
 
 function formatSystemQueretaroTime(date = new Date()) {
@@ -314,10 +325,15 @@ function loadCachedData() {
           : trimmedEntryDate
           ? [{ status: finalStatus, statusLabel: finalLabel, date: trimmedEntryDate }]
           : [];
+      const restoredStampType =
+        typeof item.stampType === "string" && STAMP_LABELS[item.stampType]
+          ? item.stampType
+          : "NONE";
       return {
         ...item,
         status: finalStatus,
         statusLabel: finalLabel,
+        stampType: restoredStampType,
         entryDate: trimmedEntryDate,
         statusHistory: finalHistory,
         detainReason: typeof item.detainReason === "string" ? item.detainReason.trim() : "",
@@ -343,6 +359,7 @@ function saveCachedData(items, lastUpdatedTime) {
       month: item.month,
       status: item.status,
       statusLabel: item.statusLabel,
+      stampType: item.stampType || "NONE",
       cliente: item.cliente,
       entryDate: item.entryDate || "",
       statusHistory: Array.isArray(item.statusHistory) ? item.statusHistory : [],
@@ -512,13 +529,18 @@ function buildMonthlyDetainedSummary(items, year) {
         const mappedItems = detainedItems.map((entry) => ({
           componentName: entry.componentName,
           reason: String(entry.detainReason || "").trim(),
+          stampType: entry.stampType || "NONE",
         }));
+        const stampTypes = [
+          ...new Set(mappedItems.map((entry) => entry.stampType).filter((t) => t && t !== "NONE")),
+        ];
         return {
           prototypeCode,
           month,
           detainedItems: mappedItems,
           detainedComponents: mappedItems.map((entry) => entry.componentName),
           detainedCount: mappedItems.length,
+          stampTypes,
         };
       })
       .sort((a, b) => {
@@ -874,6 +896,16 @@ function renderComponentsList(components) {
     row.appendChild(info);
     row.appendChild(chevron);
 
+    if (item.stampType && STAMP_LABELS[item.stampType]) {
+      const stampEl = document.createElement("div");
+      stampEl.className = `status-stamp-overlay ${
+        item.stampType === "MANUFACTURA" ? "stamp-manufactura" : "stamp-ingenieria"
+      }`;
+      stampEl.setAttribute("aria-hidden", "true");
+      stampEl.textContent = STAMP_LABELS[item.stampType];
+      row.appendChild(stampEl);
+    }
+
     const historyDropdown = document.createElement("div");
     historyDropdown.className = "history-dropdown";
     const initialExpanded =
@@ -989,15 +1021,20 @@ function renderDetalleView() {
       const ariaDetails = proto.detainedItems
         .map((entry) => `${entry.componentName} (${entry.reason || "Sin motivo especificado"})`)
         .join(", ");
+      const stampTypes = Array.isArray(proto.stampTypes) ? proto.stampTypes : [];
+      const stampNote = stampTypes.map((type) => STAMP_LABELS[type]).filter(Boolean).join(" / ");
       cardBtn.setAttribute(
         "aria-label",
-        `${proto.prototypeCode} DETENIDO: ${ariaDetails}`
+        `${proto.prototypeCode} DETENIDO: ${ariaDetails}${stampNote ? ` • ${stampNote}` : ""}`
       );
 
       const chipEl = document.createElement("span");
       chipEl.className = "detalle-proto-chip";
       chipEl.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${stopIconPath}"/></svg><span>${proto.prototypeCode}</span>`;
       cardBtn.appendChild(chipEl);
+
+      const listWrapEl = document.createElement("div");
+      listWrapEl.className = "detalle-subassemblies-wrap";
 
       const listEl = document.createElement("ul");
       listEl.className = "detalle-subassemblies-list";
@@ -1023,7 +1060,19 @@ function renderDetalleView() {
         li.appendChild(reasonSpan);
         listEl.appendChild(li);
       }
-      cardBtn.appendChild(listEl);
+      listWrapEl.appendChild(listEl);
+
+      if (stampTypes.length > 0) {
+        const primaryStamp = stampTypes[0];
+        const stampEl = document.createElement("div");
+        stampEl.className = `status-stamp-overlay is-detalle-stamp ${
+          primaryStamp === "MANUFACTURA" ? "stamp-manufactura" : "stamp-ingenieria"
+        }`;
+        stampEl.setAttribute("aria-hidden", "true");
+        stampEl.textContent = stampTypes.map((type) => STAMP_LABELS[type]).filter(Boolean).join("\n");
+        listWrapEl.appendChild(stampEl);
+      }
+      cardBtn.appendChild(listWrapEl);
 
       cardBtn.addEventListener("click", () => {
         if (detailYear == null) return;
@@ -1129,6 +1178,7 @@ function hasItemsContentChanged(prevItems, nextItems) {
       a.historyKey !== b.historyKey ||
       a.status !== b.status ||
       a.statusLabel !== b.statusLabel ||
+      (a.stampType || "NONE") !== (b.stampType || "NONE") ||
       a.cliente !== b.cliente ||
       a.rawImageUrl !== b.rawImageUrl ||
       a.entryDate !== b.entryDate ||
@@ -1233,6 +1283,7 @@ async function fetchData({ silent = false } = {}) {
         month: parsed.month,
         status: statusInfo.status,
         statusLabel: statusInfo.label,
+        stampType: statusInfo.stampType,
         cliente: rawCliente || "SIN CLIENTE",
         entryDate: "",
         serverEntryDate,

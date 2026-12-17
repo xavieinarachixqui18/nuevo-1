@@ -281,4 +281,77 @@ class MainActivityFilterUiTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(android.view.View.GONE, detalleContainer.visibility)
     }
+
+    @Test
+    fun `MANUFACTURA and INGENIERIA show DETENIDO legend with transparent stamp overlay in list and RESUMEN`() {
+        val stampService = object : PrototypeApiService {
+            override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
+                SubassemblyDto("MANIFOLD", "PR26-009DC", "manufactura", "https://example.com/1.jpg", "JCI", motivo = "Uso autorizado"),
+                SubassemblyDto("VALVULA", "PR26-009DC", "INGENIERÍA", "https://example.com/2.jpg", "JCI", motivo = "Plano vigente"),
+                SubassemblyDto("SENSOR", "PR26-009DC", "NO REVISADO", "https://example.com/3.jpg", "JCI"),
+            )
+        }
+        val fakeTimeProvider = object : QueretaroTimeProvider {
+            override suspend fun getCurrentTime() = QueretaroNow("09/12/2026 12:18", "09/12 12:18:00")
+        }
+        MainActivity.viewModelFactoryOverride = MainViewModel.Factory(
+            repository = SubassemblyRepository(stampService, testDispatcher),
+            timeProvider = fakeTimeProvider,
+        )
+
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val activity = controller.get()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val dropdownYear = activity.findViewById<AutoCompleteTextView>(R.id.dropdownYear)
+        dropdownYear.onItemClickListener.onItemClick(null, null, 0, dropdownYear.adapter.getItemId(0))
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val dropdownMonth = activity.findViewById<AutoCompleteTextView>(R.id.dropdownMonth)
+        dropdownMonth.onItemClickListener.onItemClick(null, null, 0, dropdownMonth.adapter.getItemId(0))
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val dropdownPrototype = activity.findViewById<AutoCompleteTextView>(R.id.dropdownPrototype)
+        dropdownPrototype.onItemClickListener.onItemClick(null, null, 0, dropdownPrototype.adapter.getItemId(0))
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val recyclerView = activity.findViewById<RecyclerView>(R.id.rvComponents)
+        recyclerView.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(1920, android.view.View.MeasureSpec.AT_MOST),
+        )
+        recyclerView.layout(0, 0, 1080, 1920)
+
+        val mfgHolder = recyclerView.findViewHolderForAdapterPosition(0)!!
+        val ingHolder = recyclerView.findViewHolderForAdapterPosition(1)!!
+        val nrHolder = recyclerView.findViewHolderForAdapterPosition(2)!!
+
+        assertEquals("DETENIDO", mfgHolder.itemView.findViewById<android.widget.TextView>(R.id.tvStatusLabel).text.toString())
+        assertEquals("DETENIDO", ingHolder.itemView.findViewById<android.widget.TextView>(R.id.tvStatusLabel).text.toString())
+
+        val mfgStamp = mfgHolder.itemView.findViewById<android.widget.TextView>(R.id.tvStatusStampOverlay)
+        val ingStamp = ingHolder.itemView.findViewById<android.widget.TextView>(R.id.tvStatusStampOverlay)
+        val nrStamp = nrHolder.itemView.findViewById<android.widget.TextView>(R.id.tvStatusStampOverlay)
+
+        assertEquals(android.view.View.VISIBLE, mfgStamp.visibility)
+        assertEquals("Manufactura lo usará así, sin desviación", mfgStamp.text.toString())
+        assertEquals(android.view.View.VISIBLE, ingStamp.visibility)
+        assertEquals("Ingeniería lo usará así, sin desviación", ingStamp.text.toString())
+        assertEquals(android.view.View.GONE, nrStamp.visibility)
+
+        assertTrue(
+            mfgHolder.itemView.findViewById<android.view.View>(R.id.ivComponentImage).width <
+                nrHolder.itemView.findViewById<android.view.View>(R.id.ivComponentImage).width,
+        )
+
+        activity.findViewById<android.widget.Button>(R.id.btnDetalle).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val decRow = activity.findViewById<android.widget.LinearLayout>(R.id.layoutDetalleMonthsList).getChildAt(0)
+        val protoCard = decRow.findViewById<android.widget.LinearLayout>(R.id.llMonthPrototypes).getChildAt(0)
+        val detalleStamp = protoCard.findViewById<android.widget.TextView>(R.id.tvDetalleStampOverlay)
+        assertEquals(android.view.View.VISIBLE, detalleStamp.visibility)
+        assertTrue(detalleStamp.text.toString().contains("Manufactura lo usará así, sin desviación"))
+        assertTrue(detalleStamp.text.toString().contains("Ingeniería lo usará así, sin desviación"))
+    }
 }

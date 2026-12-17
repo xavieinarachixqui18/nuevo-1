@@ -432,6 +432,7 @@ body {
 }
 
 .component-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1100,12 +1101,58 @@ body {
   flex-shrink: 0;
 }
 
+.detalle-subassemblies-wrap {
+  position: relative;
+  width: 100%;
+}
+
 .detalle-subassemblies-list {
   margin: 0;
   padding-left: 16px;
   font-size: 12px;
   line-height: 1.5;
   color: var(--on-surface);
+}
+
+.status-stamp-overlay {
+  position: absolute;
+  top: 50%;
+  left: 52%;
+  transform: translate(-50%, -50%) rotate(-5deg);
+  max-width: calc(100% - 44px);
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1.5px dashed transparent;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
+  white-space: pre-line;
+  pointer-events: none;
+  user-select: none;
+  z-index: 4;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+.status-stamp-overlay.is-detalle-stamp {
+  left: 50%;
+  max-width: calc(100% - 16px);
+  transform: translate(-50%, -50%) rotate(-4.5deg);
+  font-size: 9px;
+}
+
+.status-stamp-overlay.stamp-manufactura {
+  background: rgba(185, 28, 28, 0.085);
+  border-color: rgba(185, 28, 28, 0.56);
+  color: rgba(153, 27, 27, 0.68);
+}
+
+.status-stamp-overlay.stamp-ingenieria {
+  background: rgba(30, 58, 138, 0.085);
+  border-color: rgba(30, 58, 138, 0.56);
+  color: rgba(30, 58, 138, 0.68);
 }
 
 .detalle-subassembly-row {
