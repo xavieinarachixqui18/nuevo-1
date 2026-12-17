@@ -1164,13 +1164,6 @@ body {
   max-width: 178px;
 }
 
-.status-stamp-overlay.is-detalle-stamp {
-  left: 50%;
-  max-width: 215px;
-  transform: translate(-50%, -50%) rotate(-4.5deg);
-  font-size: 8.5px;
-}
-
 .status-stamp-overlay.stamp-manufactura {
   background: rgba(185, 28, 28, 0.055);
   border-color: rgba(185, 28, 28, 0.40);

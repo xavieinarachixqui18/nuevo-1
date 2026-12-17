@@ -78,8 +78,6 @@ class MainActivity : AppCompatActivity() {
     private var detenidoPillDrawable: GradientDrawable? = null
     private var validadoPillAnimator: ValueAnimator? = null
     private var validadoPillDrawable: GradientDrawable? = null
-    private var detalleStampAnimator: ValueAnimator? = null
-    private val detalleStampViews = mutableListOf<TextView>()
 
     private var renderedYears: List<Int> = emptyList()
     private var renderedMonths: List<MonthInfo> = emptyList()
@@ -128,7 +126,6 @@ class MainActivity : AppCompatActivity() {
         binding.snowHeaderOverlay.startAnimation()
         binding.snowHorseOverlay.startAnimation()
         binding.ivPotrotiposFooter.startAnimation()
-        updateDetalleStampAnimation(isDetalleVisible && detalleStampViews.isNotEmpty())
     }
 
     override fun onStop() {
@@ -137,7 +134,6 @@ class MainActivity : AppCompatActivity() {
         binding.ivPotrotiposFooter.pauseAnimation()
         stopDetenidoPillAnimation()
         stopValidadoPillAnimation()
-        stopDetalleStampAnimation()
         musicPlayer.onStop()
         super.onStop()
     }
@@ -145,7 +141,6 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         stopDetenidoPillAnimation()
         stopValidadoPillAnimation()
-        stopDetalleStampAnimation()
         updateDialog?.dismiss()
         updateDialog = null
         musicPlayer.release()
@@ -264,7 +259,6 @@ class MainActivity : AppCompatActivity() {
             binding.detalleScreenContainer.translationX = 0f
             binding.mainScreenContainer.translationX = 0f
             binding.mainScreenContainer.alpha = 1f
-            updateDetalleStampAnimation(detalleStampViews.isNotEmpty())
             return
         }
 
@@ -281,14 +275,12 @@ class MainActivity : AppCompatActivity() {
             .setDuration(280L)
             .setInterpolator(interpolator)
             .start()
-        updateDetalleStampAnimation(detalleStampViews.isNotEmpty())
     }
 
     private fun closeDetalleScreen() {
         if (!isDetalleVisible) return
         isDetalleVisible = false
         detalleBackCallback.isEnabled = false
-        stopDetalleStampAnimation()
 
         binding.mainScreenContainer.animate().cancel()
         binding.detalleScreenContainer.animate().cancel()
@@ -478,49 +470,6 @@ class MainActivity : AppCompatActivity() {
         validadoPillAnimator?.cancel()
         validadoPillAnimator = null
         binding.tvCountValidado.alpha = 1f
-    }
-
-    private fun updateDetalleStampAnimation(active: Boolean) {
-        if (!active || detalleStampViews.isEmpty()) {
-            stopDetalleStampAnimation()
-            return
-        }
-        if (detalleStampAnimator?.isRunning == true) return
-        val density = resources.displayMetrics.density
-        val redInk = ContextCompat.getColor(this, R.color.stamp_ink_red)
-        val blackInk = ContextCompat.getColor(this, R.color.stamp_ink_black)
-        val redSilhouetteBase = ContextCompat.getColor(this, R.color.stamp_silhouette_red)
-        val evaluator = ArgbEvaluator()
-
-        detalleStampAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 2400L
-            repeatCount = ValueAnimator.INFINITE
-            repeatMode = ValueAnimator.RESTART
-            interpolator = LinearInterpolator()
-            addUpdateListener { animator ->
-                val phase = animator.animatedValue as Float
-                val inkFraction = SubassemblyAdapter.evaluateStampInkFraction(phase * 0.5f)
-                val inkColor = evaluator.evaluate(inkFraction, redInk, blackInk) as Int
-                val silhouetteAlpha = (245f * inkFraction).toInt().coerceIn(0, 255)
-                val silhouetteColor = Color.argb(
-                    silhouetteAlpha,
-                    Color.red(redSilhouetteBase),
-                    Color.green(redSilhouetteBase),
-                    Color.blue(redSilhouetteBase),
-                )
-                val silhouetteRadius = 3.8f * density * inkFraction
-                for (stampView in detalleStampViews) {
-                    stampView.setTextColor(inkColor)
-                    stampView.setShadowLayer(silhouetteRadius, 0f, 0f, silhouetteColor)
-                }
-            }
-            start()
-        }
-    }
-
-    private fun stopDetalleStampAnimation() {
-        detalleStampAnimator?.cancel()
-        detalleStampAnimator = null
     }
 
     private fun observeUiState() {
@@ -735,8 +684,6 @@ class MainActivity : AppCompatActivity() {
         val noReasonLabel = getString(R.string.detail_no_reason)
 
         binding.tvDetalleEmptyYear.visibility = if (summary.isEmpty()) View.VISIBLE else View.GONE
-        stopDetalleStampAnimation()
-        detalleStampViews.clear()
         binding.layoutDetalleMonthsList.removeAllViews()
         for (monthSummary in summary) {
             val rowBinding = ItemDetalleMonthRowBinding.inflate(
@@ -807,72 +754,12 @@ class MainActivity : AppCompatActivity() {
                 }
                 chipBinding.tvDetainedSubassemblies.text = builder
 
-                val stampTypes = protoSummary.stampTypes
-                if (stampTypes.isEmpty()) {
-                    chipBinding.tvDetalleStampOverlay.visibility = View.GONE
-                    chipBinding.tvDetalleStampOverlay.text = ""
-                    chipBinding.tvDetalleStampOverlay.background = null
-                    chipBinding.tvDetalleStampOverlay.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
-                } else {
-                    val stampLabelText = stampTypes.joinToString("\n") { stampType ->
-                        when (stampType) {
-                            StatusStampType.MANUFACTURA -> getString(R.string.status_stamp_manufactura)
-                            StatusStampType.INGENIERIA -> getString(R.string.status_stamp_ingenieria)
-                            StatusStampType.NONE -> ""
-                        }
-                    }
-                    val primaryStamp = stampTypes.first()
-                    val (bgRes, borderRes) = when (primaryStamp) {
-                        StatusStampType.MANUFACTURA ->
-                            R.color.stamp_manufactura_bg to R.color.stamp_manufactura_border
-
-                        StatusStampType.INGENIERIA ->
-                            R.color.stamp_ingenieria_bg to R.color.stamp_ingenieria_border
-
-                        StatusStampType.NONE ->
-                            R.color.stamp_manufactura_bg to R.color.stamp_manufactura_border
-                    }
-                    val stampStrokePx = (1.5f * density).toInt().coerceAtLeast(2)
-                    chipBinding.tvDetalleStampOverlay.text = stampLabelText
-                    chipBinding.tvDetalleStampOverlay.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD)
-                    chipBinding.tvDetalleStampOverlay.paint.isFakeBoldText = true
-                    chipBinding.tvDetalleStampOverlay.alpha = 0.78f
-                    chipBinding.tvDetalleStampOverlay.setTextColor(
-                        ContextCompat.getColor(this, R.color.stamp_ink_red),
-                    )
-                    chipBinding.tvDetalleStampOverlay.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
-                    chipBinding.tvDetalleStampOverlay.background = GradientDrawable().apply {
-                        shape = GradientDrawable.RECTANGLE
-                        cornerRadius = 6f * density
-                        setColor(ContextCompat.getColor(this@MainActivity, bgRes))
-                        setStroke(
-                            stampStrokePx,
-                            ContextCompat.getColor(this@MainActivity, borderRes),
-                            6f * density,
-                            3f * density,
-                        )
-                    }
-                    chipBinding.tvDetalleStampOverlay.visibility = View.VISIBLE
-                    detalleStampViews.add(chipBinding.tvDetalleStampOverlay)
-                }
-
-                val stampCdSuffix = if (stampTypes.isEmpty()) {
-                    ""
-                } else {
-                    " • " + stampTypes.joinToString(" / ") { stampType ->
-                        when (stampType) {
-                            StatusStampType.MANUFACTURA -> getString(R.string.status_stamp_manufactura)
-                            StatusStampType.INGENIERIA -> getString(R.string.status_stamp_ingenieria)
-                            StatusStampType.NONE -> ""
-                        }
-                    }
-                }
                 chipBinding.root.contentDescription =
                     "${protoSummary.prototypeCode} ${getString(R.string.status_detenido)}: " +
                     protoSummary.detainedItems.joinToString(", ") {
                         val r = it.reason.ifBlank { noReasonLabel }
                         "${it.componentName} ($r)"
-                    } + stampCdSuffix
+                    }
                 chipBinding.root.setOnClickListener {
                     if (detailYear != null) {
                         viewModel.selectPrototypeFromDetail(
@@ -888,7 +775,6 @@ class MainActivity : AppCompatActivity() {
 
             binding.layoutDetalleMonthsList.addView(rowBinding.root)
         }
-        updateDetalleStampAnimation(isDetalleVisible && detalleStampViews.isNotEmpty())
     }
 
     private fun showImagePreviewDialog(item: SubassemblyItem) {

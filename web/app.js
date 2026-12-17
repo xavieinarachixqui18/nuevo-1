@@ -1052,11 +1052,9 @@ function renderDetalleView() {
       const ariaDetails = proto.detainedItems
         .map((entry) => `${entry.componentName} (${entry.reason || "Sin motivo especificado"})`)
         .join(", ");
-      const stampTypes = Array.isArray(proto.stampTypes) ? proto.stampTypes : [];
-      const stampNote = stampTypes.map((type) => STAMP_LABELS[type]).filter(Boolean).join(" / ");
       cardBtn.setAttribute(
         "aria-label",
-        `${proto.prototypeCode} DETENIDO: ${ariaDetails}${stampNote ? ` • ${stampNote}` : ""}`
+        `${proto.prototypeCode} DETENIDO: ${ariaDetails}`
       );
 
       const chipEl = document.createElement("span");
@@ -1092,17 +1090,6 @@ function renderDetalleView() {
         listEl.appendChild(li);
       }
       listWrapEl.appendChild(listEl);
-
-      if (stampTypes.length > 0) {
-        const primaryStamp = stampTypes[0];
-        const stampEl = document.createElement("div");
-        stampEl.className = `status-stamp-overlay is-detalle-stamp ${
-          primaryStamp === "MANUFACTURA" ? "stamp-manufactura" : "stamp-ingenieria"
-        }`;
-        stampEl.setAttribute("aria-hidden", "true");
-        stampEl.textContent = stampTypes.map((type) => STAMP_LABELS[type]).filter(Boolean).join("\n");
-        listWrapEl.appendChild(stampEl);
-      }
       cardBtn.appendChild(listWrapEl);
 
       cardBtn.addEventListener("click", () => {

@@ -53,51 +53,16 @@
         </LinearLayout>
     </LinearLayout>
 
-    <FrameLayout
+    <TextView
+        android:id="@+id/tvDetainedSubassemblies"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="5dp"
-        android:clipChildren="false"
-        android:clipToPadding="false">
-
-        <TextView
-            android:id="@+id/tvDetainedSubassemblies"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:lineSpacingExtra="3dp"
-            android:paddingStart="4dp"
-            android:paddingEnd="2dp"
-            android:textColor="@color/md_theme_onSurface"
-            android:textSize="12sp"
-            tools:text="• VALVULA — Dimensiones fuera de tolerancia" />
-
-        <TextView
-            android:id="@+id/tvDetalleStampOverlay"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp"
-            android:alpha="0.72"
-            android:clickable="false"
-            android:elevation="4dp"
-            android:focusable="false"
-            android:gravity="center"
-            android:importantForAccessibility="no"
-            android:letterSpacing="0.03"
-            android:maxLines="3"
-            android:maxWidth="210dp"
-            android:paddingStart="8dp"
-            android:paddingTop="2dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="2dp"
-            android:rotation="-4.5"
-            android:textAllCaps="true"
-            android:textSize="8.5sp"
-            android:textStyle="bold"
-            android:visibility="gone"
-            tools:text="MANUFACTURA LO USARÁ ASÍ, SIN DESVIACIÓN"
-            tools:visibility="visible" />
-    </FrameLayout>
+        android:lineSpacingExtra="3dp"
+        android:paddingStart="4dp"
+        android:paddingEnd="2dp"
+        android:textColor="@color/md_theme_onSurface"
+        android:textSize="12sp"
+        tools:text="• VALVULA — Dimensiones fuera de tolerancia" />
 
 </LinearLayout>

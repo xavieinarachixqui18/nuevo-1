@@ -283,7 +283,7 @@ class MainActivityFilterUiTest {
     }
 
     @Test
-    fun `MANUFACTURA and INGENIERIA replace DETENIDO badge with centered red-black stamp in list and RESUMEN`() {
+    fun `MANUFACTURA and INGENIERIA replace DETENIDO badge with centered red-black stamp in list and remain DETENIDO without stamp in RESUMEN`() {
         val stampService = object : PrototypeApiService {
             override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
                 SubassemblyDto("MANIFOLD", "PR26-009DC", "manufactura", "https://example.com/1.jpg", "JCI", motivo = "Uso autorizado"),
@@ -394,14 +394,12 @@ class MainActivityFilterUiTest {
 
         val decRow = activity.findViewById<android.widget.LinearLayout>(R.id.layoutDetalleMonthsList).getChildAt(0)
         val protoCard = decRow.findViewById<android.widget.LinearLayout>(R.id.llMonthPrototypes).getChildAt(0)
-        val detalleStamp = protoCard.findViewById<android.widget.TextView>(R.id.tvDetalleStampOverlay)
-        assertEquals(android.view.View.VISIBLE, detalleStamp.visibility)
-        assertTrue(detalleStamp.alpha < 0.8f)
-        assertEquals(expectedRedInk, detalleStamp.currentTextColor)
-        assertTrue(
-            detalleStamp.typeface?.style == android.graphics.Typeface.BOLD || detalleStamp.typeface?.isBold == true,
-        )
-        assertTrue(detalleStamp.text.toString().contains("Manufactura lo usará así, sin desviación"))
-        assertTrue(detalleStamp.text.toString().contains("Ingeniería lo usará así, sin desviación"))
+        val detainedText = protoCard.findViewById<android.widget.TextView>(R.id.tvDetainedSubassemblies).text.toString()
+        assertTrue(detainedText.contains("MANIFOLD"))
+        assertTrue(detainedText.contains("VALVULA"))
+        assertTrue(detainedText.contains("BRIDA"))
+        assertTrue(protoCard.contentDescription.toString().contains("DETENIDO"))
+        assertTrue(!protoCard.contentDescription.toString().contains("Manufactura lo usará así"))
+        assertTrue(!protoCard.contentDescription.toString().contains("Ingeniería lo usará así"))
     }
 }
