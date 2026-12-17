@@ -841,6 +841,10 @@ function renderComponentsList(components) {
     badge.innerHTML = `<svg class="status-badge-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${meta.iconPath}"/></svg>`;
     const badgeText = document.createElement("span");
     badgeText.textContent = item.statusLabel;
+    if (item.status === "DETENIDO") {
+      badgeText.className = "detenido-badge-text";
+      badgeText.dataset.baseLabel = item.statusLabel;
+    }
     badge.appendChild(badgeText);
     if (item.status === "VALIDADO") {
       ["sparkle-1", "sparkle-2", "sparkle-3"].forEach((sparkleClass) => {
@@ -972,6 +976,29 @@ function renderComponentsList(components) {
     wrapper.appendChild(row);
     wrapper.appendChild(historyDropdown);
     dom.componentsList.appendChild(wrapper);
+  }
+  syncDetenidoBadgeLabels();
+}
+
+function shouldShowDetenidoAltLabel(nowMs = Date.now()) {
+  const phase = (nowMs % 4800) / 4800;
+  return phase >= 0.62 && phase <= 0.96;
+}
+
+function syncDetenidoBadgeLabels() {
+  if (!dom.componentsList) return;
+  const showAlt = shouldShowDetenidoAltLabel();
+  const spans = dom.componentsList.querySelectorAll(".detenido-badge-text");
+  for (const span of spans) {
+    const baseLabel = span.dataset.baseLabel || "DETENIDO";
+    const targetText = showAlt ? "NO LIBERADO POR CALIDAD" : baseLabel;
+    if (span.textContent !== targetText) {
+      span.textContent = targetText;
+    }
+    const badgeEl = span.closest(".status-badge");
+    if (badgeEl) {
+      badgeEl.classList.toggle("is-alt-label", showAlt);
+    }
   }
 }
 
@@ -2015,6 +2042,12 @@ function init() {
       fetchData({ silent: true });
     }
   }, 60000);
+
+  setInterval(() => {
+    if (!document.hidden) {
+      syncDetenidoBadgeLabels();
+    }
+  }, 200);
 }
 
 init();

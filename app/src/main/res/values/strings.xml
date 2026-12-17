@@ -26,6 +26,7 @@
     <string name="status_validado">VALIDADO</string>
     <string name="status_no_revisado">NO REVISADO</string>
     <string name="status_detenido">DETENIDO</string>
+    <string name="status_detenido_alt">NO LIBERADO POR CALIDAD</string>
     <string name="history_dropdown_title_format">Historial de cambios (%1$d)</string>
     <string name="cd_toggle_status_history">Mostrar historial de cambios de estatus del %1$s</string>
     <string name="cd_component_image">Imagen del componente %1$s</string>

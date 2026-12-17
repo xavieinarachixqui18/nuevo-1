@@ -469,7 +469,7 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   justify-content: center;
   gap: 8px;
   padding: 0 4px;
@@ -490,11 +490,12 @@ body {
 }
 
 .status-row {
+  width: 100%;
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px 8px;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 6px;
   overflow: visible;
 }
 
@@ -516,6 +517,8 @@ body {
   align-items: center;
   gap: 2px;
   min-height: 36px;
+  margin-left: auto;
+  flex-shrink: 0;
   padding: 2px 6px;
   border: none;
   border-radius: 6px;
@@ -678,6 +681,14 @@ body {
   padding: 2px 7px;
   font-size: 9.6px;
   gap: 4px;
+  min-width: 0;
+}
+
+.component-row.status-detenido .status-badge.is-alt-label {
+  padding: 2px 6px;
+  font-size: 8px;
+  line-height: 1.15;
+  text-align: center;
 }
 
 .component-row.status-validado .status-badge .status-badge-icon,
@@ -1117,42 +1128,52 @@ body {
 .status-stamp-overlay {
   position: absolute;
   top: 50%;
-  left: 52%;
-  transform: translate(-50%, -50%) rotate(-5deg);
-  max-width: calc(100% - 44px);
-  padding: 3px 10px;
+  left: 38%;
+  transform: translate(-50%, -50%) rotate(-4.5deg);
+  max-width: 175px;
+  padding: 2px 7px;
   border-radius: 6px;
   border: 1.5px dashed transparent;
-  font-size: 9.5px;
-  font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: 0.04em;
+  font-size: 8.5px;
+  font-weight: 900;
+  line-height: 1.18;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   text-align: center;
   white-space: pre-line;
+  opacity: 0.72;
   pointer-events: none;
   user-select: none;
   z-index: 4;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+  animation: stamp-ink-bw 2.4s ease-in-out infinite;
 }
 
 .status-stamp-overlay.is-detalle-stamp {
   left: 50%;
-  max-width: calc(100% - 16px);
+  max-width: 215px;
   transform: translate(-50%, -50%) rotate(-4.5deg);
-  font-size: 9px;
+  font-size: 8.5px;
 }
 
 .status-stamp-overlay.stamp-manufactura {
-  background: rgba(185, 28, 28, 0.085);
-  border-color: rgba(185, 28, 28, 0.56);
-  color: rgba(153, 27, 27, 0.68);
+  background: rgba(185, 28, 28, 0.055);
+  border-color: rgba(185, 28, 28, 0.40);
 }
 
 .status-stamp-overlay.stamp-ingenieria {
-  background: rgba(30, 58, 138, 0.085);
-  border-color: rgba(30, 58, 138, 0.56);
-  color: rgba(30, 58, 138, 0.68);
+  background: rgba(30, 58, 138, 0.055);
+  border-color: rgba(30, 58, 138, 0.40);
+}
+
+@keyframes stamp-ink-bw {
+  0%, 100% {
+    color: #FFFFFF;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  }
+  50% {
+    color: #000000;
+    text-shadow: 0 1px 2px rgba(255, 255, 255, 0.55);
+  }
 }
 
 .detalle-subassembly-row {

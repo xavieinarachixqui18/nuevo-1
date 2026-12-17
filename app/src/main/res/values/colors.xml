@@ -82,11 +82,14 @@
     <color name="cliente_highlight_border">#BE185D</color>
 
     <!-- Translucent Rubber Stamp Overlay Tokens -->
-    <color name="stamp_manufactura_bg">#16B91C1C</color>
-    <color name="stamp_manufactura_border">#8FB91C1C</color>
+    <color name="stamp_manufactura_bg">#0DB91C1C</color>
+    <color name="stamp_manufactura_border">#66B91C1C</color>
     <color name="stamp_manufactura_text">#AD991B1B</color>
 
-    <color name="stamp_ingenieria_bg">#161E3A8A</color>
-    <color name="stamp_ingenieria_border">#8F1E3A8A</color>
+    <color name="stamp_ingenieria_bg">#0D1E3A8A</color>
+    <color name="stamp_ingenieria_border">#661E3A8A</color>
     <color name="stamp_ingenieria_text">#AD1E3A8A</color>
+
+    <color name="stamp_ink_white">#FFFFFF</color>
+    <color name="stamp_ink_black">#000000</color>
 </resources>

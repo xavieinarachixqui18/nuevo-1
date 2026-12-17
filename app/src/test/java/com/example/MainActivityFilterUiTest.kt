@@ -332,9 +332,20 @@ class MainActivityFilterUiTest {
         val mfgStamp = mfgHolder.itemView.findViewById<android.widget.TextView>(R.id.tvStatusStampOverlay)
         val ingStamp = ingHolder.itemView.findViewById<android.widget.TextView>(R.id.tvStatusStampOverlay)
         val nrStamp = nrHolder.itemView.findViewById<android.widget.TextView>(R.id.tvStatusStampOverlay)
+        val mfgDateTrigger = mfgHolder.itemView.findViewById<android.view.View>(R.id.layoutEntryDateTrigger)
 
         assertEquals(android.view.View.VISIBLE, mfgStamp.visibility)
         assertEquals("Manufactura lo usará así, sin desviación", mfgStamp.text.toString())
+        assertTrue(mfgStamp.alpha < 0.8f)
+        assertTrue(
+            "Expected bold stamp (style=${mfgStamp.typeface?.style})",
+            mfgStamp.typeface?.style == android.graphics.Typeface.BOLD || mfgStamp.typeface?.isBold == true,
+        )
+        assertTrue(
+            "Expected stamp (${mfgStamp.right}) not to cover date button (${mfgDateTrigger.left})",
+            mfgStamp.right <= mfgDateTrigger.left,
+        )
+
         assertEquals(android.view.View.VISIBLE, ingStamp.visibility)
         assertEquals("Ingeniería lo usará así, sin desviación", ingStamp.text.toString())
         assertEquals(android.view.View.GONE, nrStamp.visibility)
@@ -351,6 +362,10 @@ class MainActivityFilterUiTest {
         val protoCard = decRow.findViewById<android.widget.LinearLayout>(R.id.llMonthPrototypes).getChildAt(0)
         val detalleStamp = protoCard.findViewById<android.widget.TextView>(R.id.tvDetalleStampOverlay)
         assertEquals(android.view.View.VISIBLE, detalleStamp.visibility)
+        assertTrue(detalleStamp.alpha < 0.8f)
+        assertTrue(
+            detalleStamp.typeface?.style == android.graphics.Typeface.BOLD || detalleStamp.typeface?.isBold == true,
+        )
         assertTrue(detalleStamp.text.toString().contains("Manufactura lo usará así, sin desviación"))
         assertTrue(detalleStamp.text.toString().contains("Ingeniería lo usará así, sin desviación"))
     }

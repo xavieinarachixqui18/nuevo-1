@@ -3,6 +3,8 @@ package com.example.ui
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.LayoutInflater
@@ -11,6 +13,8 @@ import android.view.ViewGroup
 import android.view.animation.LinearInterpolator
 import android.widget.ImageView
 import androidx.core.content.ContextCompat
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -66,12 +70,18 @@ class SubassemblyAdapter(
     ) : RecyclerView.ViewHolder(binding.root) {
 
         private var boundStatus: ValidationStatus? = null
+        private var boundStatusLabel: String = ""
+        private var boundStampType: StatusStampType = StatusStampType.NONE
+        private var isShowingAltDetenidoText: Boolean = false
         private var statusAnimator: ValueAnimator? = null
         private var currentPillDrawable: GradientDrawable? = null
 
         fun bind(item: SubassemblyItem) {
             stopStatusAnimation()
             boundStatus = item.status
+            boundStatusLabel = item.statusLabel
+            boundStampType = item.statusStampType
+            isShowingAltDetenidoText = false
             val context = binding.root.context
             val isCompact = item.status == ValidationStatus.VALIDADO || item.status == ValidationStatus.DETENIDO
             applyRowSizing(isCompact = isCompact)
@@ -169,36 +179,39 @@ class SubassemblyAdapter(
                 stampView.visibility = View.GONE
                 stampView.text = ""
                 stampView.background = null
+                stampView.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
                 return
             }
 
             val density = context.resources.displayMetrics.density
             val strokePx = (1.5f * density).roundToInt().coerceAtLeast(2)
-            val (textRes, bgRes, borderRes, textColorRes) = when (stampType) {
+            val (textRes, bgRes, borderRes) = when (stampType) {
                 StatusStampType.MANUFACTURA -> StampPalette(
                     R.string.status_stamp_manufactura,
                     R.color.stamp_manufactura_bg,
                     R.color.stamp_manufactura_border,
-                    R.color.stamp_manufactura_text,
                 )
 
                 StatusStampType.INGENIERIA -> StampPalette(
                     R.string.status_stamp_ingenieria,
                     R.color.stamp_ingenieria_bg,
                     R.color.stamp_ingenieria_border,
-                    R.color.stamp_ingenieria_text,
                 )
 
                 StatusStampType.NONE -> return
             }
 
             stampView.text = context.getString(textRes)
-            stampView.setTextColor(ContextCompat.getColor(context, textColorRes))
+            stampView.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD)
+            stampView.paint.isFakeBoldText = true
+            stampView.alpha = 0.72f
+            stampView.setTextColor(ContextCompat.getColor(context, R.color.stamp_ink_white))
+            stampView.setShadowLayer(2f * density, 0f, 0.8f * density, Color.argb(125, 0, 0, 0))
             stampView.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 6f * density
                 setColor(ContextCompat.getColor(context, bgRes))
-                setStroke(strokePx, ContextCompat.getColor(context, borderRes), 7f * density, 3f * density)
+                setStroke(strokePx, ContextCompat.getColor(context, borderRes), 6f * density, 3f * density)
             }
             stampView.visibility = View.VISIBLE
         }
@@ -330,15 +343,24 @@ class SubassemblyAdapter(
             val yellowText = ContextCompat.getColor(context, R.color.status_detenido_pulse_yellow_text)
             val yellowBorder = ContextCompat.getColor(context, R.color.status_detenido_pulse_yellow_border)
 
+            val whiteInk = ContextCompat.getColor(context, R.color.stamp_ink_white)
+            val blackInk = ContextCompat.getColor(context, R.color.stamp_ink_black)
+            val darkShadow = Color.argb(125, 0, 0, 0)
+            val lightShadow = Color.argb(125, 255, 255, 255)
+
+            val baseLabel = boundStatusLabel.ifBlank { context.getString(R.string.status_detenido) }
+            val altLabel = context.getString(R.string.status_detenido_alt)
+
             val evaluator = ArgbEvaluator()
             statusAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 1200L
+                duration = 4800L
                 repeatCount = ValueAnimator.INFINITE
                 repeatMode = ValueAnimator.RESTART
                 interpolator = LinearInterpolator()
                 addUpdateListener { animator ->
-                    val phase = animator.animatedValue as Float
-                    val (colorFraction, scale) = evaluateHeartbeat(phase)
+                    val cyclePhase = animator.animatedValue as Float
+                    val heartbeatPhase = (cyclePhase * 4f) % 1f
+                    val (colorFraction, scale) = evaluateHeartbeat(heartbeatPhase)
 
                     val mainColor = evaluator.evaluate(colorFraction, redMain, yellowMain) as Int
                     val bgColor = evaluator.evaluate(colorFraction, redBg, yellowBg) as Int
@@ -352,6 +374,31 @@ class SubassemblyAdapter(
                     pillDrawable.setStroke(strokePx, borderColor)
                     binding.layoutStatusBadge.scaleX = scale
                     binding.layoutStatusBadge.scaleY = scale
+
+                    val showAlt = shouldShowDetenidoAltLabel(cyclePhase)
+                    if (showAlt != isShowingAltDetenidoText) {
+                        isShowingAltDetenidoText = showAlt
+                        binding.tvStatusLabel.text = if (showAlt) altLabel else baseLabel
+                        binding.tvStatusLabel.setTextSize(
+                            TypedValue.COMPLEX_UNIT_SP,
+                            if (showAlt) 8.0f else 12f * 0.8f,
+                        )
+                    }
+
+                    if (boundStampType != StatusStampType.NONE &&
+                        binding.tvStatusStampOverlay.visibility == View.VISIBLE
+                    ) {
+                        val inkFraction = evaluateStampInkFraction(cyclePhase)
+                        val inkColor = evaluator.evaluate(inkFraction, whiteInk, blackInk) as Int
+                        val shadowColor = evaluator.evaluate(inkFraction, darkShadow, lightShadow) as Int
+                        binding.tvStatusStampOverlay.setTextColor(inkColor)
+                        binding.tvStatusStampOverlay.setShadowLayer(
+                            2f * density,
+                            0f,
+                            0.8f * density,
+                            shadowColor,
+                        )
+                    }
                 }
                 start()
             }
@@ -425,6 +472,17 @@ class SubassemblyAdapter(
         fun stopStatusAnimation() {
             statusAnimator?.cancel()
             statusAnimator = null
+            if (isShowingAltDetenidoText) {
+                isShowingAltDetenidoText = false
+                if (boundStatusLabel.isNotBlank()) {
+                    binding.tvStatusLabel.text = boundStatusLabel
+                }
+                val isCompact = boundStatus == ValidationStatus.VALIDADO || boundStatus == ValidationStatus.DETENIDO
+                binding.tvStatusLabel.setTextSize(
+                    TypedValue.COMPLEX_UNIT_SP,
+                    12f * (if (isCompact) 0.8f else 1f),
+                )
+            }
             binding.layoutStatusBadge.scaleX = 1f
             binding.layoutStatusBadge.scaleY = 1f
             binding.layoutStatusBadge.alpha = 1f
@@ -437,7 +495,6 @@ class SubassemblyAdapter(
         val textRes: Int,
         val bgColorRes: Int,
         val borderColorRes: Int,
-        val textColorRes: Int,
     )
 
     private data class StatusStyle(
@@ -543,6 +600,24 @@ class SubassemblyAdapter(
             val alpha = 0.12f + 0.88f * wave
             val scale = 0.42f + 0.78f * wave
             return alpha to scale
+        }
+
+        fun evaluateDetenidoDisplayText(cyclePhase: Float): String {
+            return if (shouldShowDetenidoAltLabel(cyclePhase)) {
+                "NO LIBERADO POR CALIDAD"
+            } else {
+                "DETENIDO"
+            }
+        }
+
+        fun shouldShowDetenidoAltLabel(cyclePhase: Float): Boolean {
+            val p = ((cyclePhase % 1f) + 1f) % 1f
+            return p in 0.62f..0.96f
+        }
+
+        fun evaluateStampInkFraction(cyclePhase: Float): Float {
+            val p = ((cyclePhase % 1f) + 1f) % 1f
+            return ((1.0 - cos(2.0 * PI * 2.0 * p)) * 0.5).toFloat().coerceIn(0f, 1f)
         }
 
         private fun smoothStep(t: Float): Float {

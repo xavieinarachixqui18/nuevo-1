@@ -663,5 +663,16 @@ class PrototypeParserAndViewModelTest {
         assertEquals(listOf(StatusStampType.MANUFACTURA), dec.detainedPrototypes[0].stampTypes)
         assertEquals(listOf(StatusStampType.INGENIERIA), dec.detainedPrototypes[1].stampTypes)
     }
+
+    @Test
+    fun `detenido badge alternates periodically to NO LIBERADO POR CALIDAD and stamp ink oscillates white to black`() {
+        assertEquals("DETENIDO", com.example.ui.SubassemblyAdapter.evaluateDetenidoDisplayText(0.10f))
+        assertEquals("NO LIBERADO POR CALIDAD", com.example.ui.SubassemblyAdapter.evaluateDetenidoDisplayText(0.75f))
+        assertEquals("DETENIDO", com.example.ui.SubassemblyAdapter.evaluateDetenidoDisplayText(0.98f))
+
+        assertEquals(0f, com.example.ui.SubassemblyAdapter.evaluateStampInkFraction(0f), 0.001f)
+        assertEquals(1f, com.example.ui.SubassemblyAdapter.evaluateStampInkFraction(0.25f), 0.001f)
+        assertEquals(0f, com.example.ui.SubassemblyAdapter.evaluateStampInkFraction(0.50f), 0.001f)
+    }
 }
 

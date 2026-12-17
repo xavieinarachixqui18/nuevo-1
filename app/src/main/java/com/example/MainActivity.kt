@@ -19,6 +19,7 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.Window
 import android.view.animation.LinearInterpolator
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -77,6 +78,8 @@ class MainActivity : AppCompatActivity() {
     private var detenidoPillDrawable: GradientDrawable? = null
     private var validadoPillAnimator: ValueAnimator? = null
     private var validadoPillDrawable: GradientDrawable? = null
+    private var detalleStampAnimator: ValueAnimator? = null
+    private val detalleStampViews = mutableListOf<TextView>()
 
     private var renderedYears: List<Int> = emptyList()
     private var renderedMonths: List<MonthInfo> = emptyList()
@@ -125,6 +128,7 @@ class MainActivity : AppCompatActivity() {
         binding.snowHeaderOverlay.startAnimation()
         binding.snowHorseOverlay.startAnimation()
         binding.ivPotrotiposFooter.startAnimation()
+        updateDetalleStampAnimation(isDetalleVisible && detalleStampViews.isNotEmpty())
     }
 
     override fun onStop() {
@@ -133,6 +137,7 @@ class MainActivity : AppCompatActivity() {
         binding.ivPotrotiposFooter.pauseAnimation()
         stopDetenidoPillAnimation()
         stopValidadoPillAnimation()
+        stopDetalleStampAnimation()
         musicPlayer.onStop()
         super.onStop()
     }
@@ -140,6 +145,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         stopDetenidoPillAnimation()
         stopValidadoPillAnimation()
+        stopDetalleStampAnimation()
         updateDialog?.dismiss()
         updateDialog = null
         musicPlayer.release()
@@ -258,6 +264,7 @@ class MainActivity : AppCompatActivity() {
             binding.detalleScreenContainer.translationX = 0f
             binding.mainScreenContainer.translationX = 0f
             binding.mainScreenContainer.alpha = 1f
+            updateDetalleStampAnimation(detalleStampViews.isNotEmpty())
             return
         }
 
@@ -274,12 +281,14 @@ class MainActivity : AppCompatActivity() {
             .setDuration(280L)
             .setInterpolator(interpolator)
             .start()
+        updateDetalleStampAnimation(detalleStampViews.isNotEmpty())
     }
 
     private fun closeDetalleScreen() {
         if (!isDetalleVisible) return
         isDetalleVisible = false
         detalleBackCallback.isEnabled = false
+        stopDetalleStampAnimation()
 
         binding.mainScreenContainer.animate().cancel()
         binding.detalleScreenContainer.animate().cancel()
@@ -469,6 +478,43 @@ class MainActivity : AppCompatActivity() {
         validadoPillAnimator?.cancel()
         validadoPillAnimator = null
         binding.tvCountValidado.alpha = 1f
+    }
+
+    private fun updateDetalleStampAnimation(active: Boolean) {
+        if (!active || detalleStampViews.isEmpty()) {
+            stopDetalleStampAnimation()
+            return
+        }
+        if (detalleStampAnimator?.isRunning == true) return
+        val density = resources.displayMetrics.density
+        val whiteInk = ContextCompat.getColor(this, R.color.stamp_ink_white)
+        val blackInk = ContextCompat.getColor(this, R.color.stamp_ink_black)
+        val darkShadow = Color.argb(125, 0, 0, 0)
+        val lightShadow = Color.argb(125, 255, 255, 255)
+        val evaluator = ArgbEvaluator()
+
+        detalleStampAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 2400L
+            repeatCount = ValueAnimator.INFINITE
+            repeatMode = ValueAnimator.RESTART
+            interpolator = LinearInterpolator()
+            addUpdateListener { animator ->
+                val phase = animator.animatedValue as Float
+                val inkFraction = SubassemblyAdapter.evaluateStampInkFraction(phase * 0.5f)
+                val inkColor = evaluator.evaluate(inkFraction, whiteInk, blackInk) as Int
+                val shadowColor = evaluator.evaluate(inkFraction, darkShadow, lightShadow) as Int
+                for (stampView in detalleStampViews) {
+                    stampView.setTextColor(inkColor)
+                    stampView.setShadowLayer(2f * density, 0f, 0.8f * density, shadowColor)
+                }
+            }
+            start()
+        }
+    }
+
+    private fun stopDetalleStampAnimation() {
+        detalleStampAnimator?.cancel()
+        detalleStampAnimator = null
     }
 
     private fun observeUiState() {
@@ -683,6 +729,8 @@ class MainActivity : AppCompatActivity() {
         val noReasonLabel = getString(R.string.detail_no_reason)
 
         binding.tvDetalleEmptyYear.visibility = if (summary.isEmpty()) View.VISIBLE else View.GONE
+        stopDetalleStampAnimation()
+        detalleStampViews.clear()
         binding.layoutDetalleMonthsList.removeAllViews()
         for (monthSummary in summary) {
             val rowBinding = ItemDetalleMonthRowBinding.inflate(
@@ -758,6 +806,7 @@ class MainActivity : AppCompatActivity() {
                     chipBinding.tvDetalleStampOverlay.visibility = View.GONE
                     chipBinding.tvDetalleStampOverlay.text = ""
                     chipBinding.tvDetalleStampOverlay.background = null
+                    chipBinding.tvDetalleStampOverlay.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
                 } else {
                     val stampLabelText = stampTypes.joinToString("\n") { stampType ->
                         when (stampType) {
@@ -767,28 +816,30 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     val primaryStamp = stampTypes.first()
-                    val (bgRes, borderRes, textColorRes) = when (primaryStamp) {
-                        StatusStampType.MANUFACTURA -> Triple(
-                            R.color.stamp_manufactura_bg,
-                            R.color.stamp_manufactura_border,
-                            R.color.stamp_manufactura_text,
-                        )
+                    val (bgRes, borderRes) = when (primaryStamp) {
+                        StatusStampType.MANUFACTURA ->
+                            R.color.stamp_manufactura_bg to R.color.stamp_manufactura_border
 
-                        StatusStampType.INGENIERIA -> Triple(
-                            R.color.stamp_ingenieria_bg,
-                            R.color.stamp_ingenieria_border,
-                            R.color.stamp_ingenieria_text,
-                        )
+                        StatusStampType.INGENIERIA ->
+                            R.color.stamp_ingenieria_bg to R.color.stamp_ingenieria_border
 
-                        StatusStampType.NONE -> Triple(
-                            R.color.stamp_manufactura_bg,
-                            R.color.stamp_manufactura_border,
-                            R.color.stamp_manufactura_text,
-                        )
+                        StatusStampType.NONE ->
+                            R.color.stamp_manufactura_bg to R.color.stamp_manufactura_border
                     }
                     val stampStrokePx = (1.5f * density).toInt().coerceAtLeast(2)
                     chipBinding.tvDetalleStampOverlay.text = stampLabelText
-                    chipBinding.tvDetalleStampOverlay.setTextColor(ContextCompat.getColor(this, textColorRes))
+                    chipBinding.tvDetalleStampOverlay.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD)
+                    chipBinding.tvDetalleStampOverlay.paint.isFakeBoldText = true
+                    chipBinding.tvDetalleStampOverlay.alpha = 0.72f
+                    chipBinding.tvDetalleStampOverlay.setTextColor(
+                        ContextCompat.getColor(this, R.color.stamp_ink_white),
+                    )
+                    chipBinding.tvDetalleStampOverlay.setShadowLayer(
+                        2f * density,
+                        0f,
+                        0.8f * density,
+                        Color.argb(125, 0, 0, 0),
+                    )
                     chipBinding.tvDetalleStampOverlay.background = GradientDrawable().apply {
                         shape = GradientDrawable.RECTANGLE
                         cornerRadius = 6f * density
@@ -796,11 +847,12 @@ class MainActivity : AppCompatActivity() {
                         setStroke(
                             stampStrokePx,
                             ContextCompat.getColor(this@MainActivity, borderRes),
-                            7f * density,
+                            6f * density,
                             3f * density,
                         )
                     }
                     chipBinding.tvDetalleStampOverlay.visibility = View.VISIBLE
+                    detalleStampViews.add(chipBinding.tvDetalleStampOverlay)
                 }
 
                 val stampCdSuffix = if (stampTypes.isEmpty()) {
@@ -835,6 +887,7 @@ class MainActivity : AppCompatActivity() {
 
             binding.layoutDetalleMonthsList.addView(rowBinding.root)
         }
+        updateDetalleStampAnimation(isDetalleVisible && detalleStampViews.isNotEmpty())
     }
 
     private fun showImagePreviewDialog(item: SubassemblyItem) {
