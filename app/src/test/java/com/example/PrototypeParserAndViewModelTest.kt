@@ -16,6 +16,7 @@ import com.example.data.remote.TimeApiZoneDto
 import com.example.data.remote.UpdateCheckResult
 import com.example.domain.PrototypeParser
 import com.example.domain.StatusStampType
+import com.example.domain.SubassemblyItem
 import com.example.domain.ValidationStatus
 import com.example.ui.MainViewModel
 import com.example.ui.UpdateFeedback
@@ -665,10 +666,51 @@ class PrototypeParserAndViewModelTest {
     }
 
     @Test
-    fun `detenido badge alternates periodically to NO LIBERADO POR CALIDAD and stamp ink oscillates white to black`() {
-        assertEquals("DETENIDO", com.example.ui.SubassemblyAdapter.evaluateDetenidoDisplayText(0.10f))
-        assertEquals("NO LIBERADO POR CALIDAD", com.example.ui.SubassemblyAdapter.evaluateDetenidoDisplayText(0.75f))
-        assertEquals("DETENIDO", com.example.ui.SubassemblyAdapter.evaluateDetenidoDisplayText(0.98f))
+    fun `buildDetainedYearStats aggregates component and reason rankings accurately and stamp ink oscillates`() {
+        val dec = PrototypeParser.monthForCode("DC")!!
+        val nov = PrototypeParser.monthForCode("NV")!!
+        val items = listOf(
+            SubassemblyItem(
+                id = "1", componentName = "MANIFOLD", prototypeCode = "PR26-001DC",
+                year = 2026, month = dec, status = ValidationStatus.DETENIDO, statusLabel = "DETENIDO",
+                imageUrl = "", detainReason = "Falta de plano",
+            ),
+            SubassemblyItem(
+                id = "2", componentName = "MANIFOLD", prototypeCode = "PR26-002DC",
+                year = 2026, month = dec, status = ValidationStatus.DETENIDO, statusLabel = "DETENIDO",
+                imageUrl = "", detainReason = "falta de plano ",
+            ),
+            SubassemblyItem(
+                id = "3", componentName = "VALVULA", prototypeCode = "PR26-003NV",
+                year = 2026, month = nov, status = ValidationStatus.DETENIDO, statusLabel = "DETENIDO",
+                imageUrl = "", detainReason = "Tolerancia", statusStampType = StatusStampType.MANUFACTURA,
+            ),
+            SubassemblyItem(
+                id = "4", componentName = "BRIDA", prototypeCode = "PR26-004NV",
+                year = 2026, month = nov, status = ValidationStatus.DETENIDO, statusLabel = "DETENIDO",
+                imageUrl = "", detainReason = "",
+            ),
+            SubassemblyItem(
+                id = "5", componentName = "ALETAS", prototypeCode = "PR26-001DC",
+                year = 2026, month = dec, status = ValidationStatus.VALIDADO, statusLabel = "VALIDADO",
+                imageUrl = "",
+            ),
+        )
+
+        val stats = PrototypeParser.buildDetainedYearStats(items, 2026)
+        assertEquals(4, stats.totalDetainedCount)
+        assertEquals(4, stats.affectedPrototypesCount)
+        assertEquals(3, stats.distinctComponentsCount)
+        assertEquals(2, stats.distinctReasonsCount)
+
+        assertEquals("MANIFOLD", stats.componentStats.first().componentName)
+        assertEquals(2, stats.componentStats.first().count)
+        assertEquals(50, stats.componentStats.first().percentage)
+        assertEquals(2, stats.componentStats.first().prototypeCount)
+
+        assertEquals(2, stats.reasonStats.first().count)
+        assertEquals(50, stats.reasonStats.first().percentage)
+        assertTrue(stats.reasonStats.any { it.isUnspecified && it.reasonLabel == "Sin motivo especificado" && it.count == 1 })
 
         assertEquals(0f, com.example.ui.SubassemblyAdapter.evaluateStampInkFraction(0f), 0.001f)
         assertEquals(1f, com.example.ui.SubassemblyAdapter.evaluateStampInkFraction(0.25f), 0.001f)

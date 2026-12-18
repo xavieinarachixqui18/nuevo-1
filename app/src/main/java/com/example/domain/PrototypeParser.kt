@@ -1,6 +1,7 @@
 package com.example.domain
 
 import java.text.Normalizer
+import kotlin.math.roundToInt
 
 data class MonthInfo(
     val code: String,
@@ -71,6 +72,33 @@ data class DetainedPrototypeSummary(
 data class MonthlyDetainedSummary(
     val month: MonthInfo,
     val detainedPrototypes: List<DetainedPrototypeSummary>,
+)
+
+data class DetainedComponentStat(
+    val componentName: String,
+    val count: Int,
+    val percentage: Int,
+    val prototypeCount: Int,
+    val topReason: String,
+)
+
+data class DetainedReasonStat(
+    val reasonLabel: String,
+    val isUnspecified: Boolean,
+    val count: Int,
+    val percentage: Int,
+    val prototypeCount: Int,
+    val componentsSummary: String,
+)
+
+data class DetainedYearStats(
+    val year: Int? = null,
+    val totalDetainedCount: Int = 0,
+    val affectedPrototypesCount: Int = 0,
+    val distinctComponentsCount: Int = 0,
+    val distinctReasonsCount: Int = 0,
+    val componentStats: List<DetainedComponentStat> = emptyList(),
+    val reasonStats: List<DetainedReasonStat> = emptyList(),
 )
 
 object PrototypeParser {
@@ -230,6 +258,109 @@ object PrototypeParser {
                 )
             }
         }
+    }
+
+    fun buildDetainedYearStats(
+        items: List<SubassemblyItem>,
+        year: Int?,
+    ): DetainedYearStats {
+        if (year == null) return DetainedYearStats(year = null)
+        val yearDetained = items.filter { it.year == year && it.status == ValidationStatus.DETENIDO }
+        if (yearDetained.isEmpty()) return DetainedYearStats(year = year)
+
+        val totalDetained = yearDetained.size
+        val affectedPrototypesCount = yearDetained.map { it.prototypeCode.trim().uppercase() }.distinct().size
+
+        val componentStats = yearDetained
+            .groupBy { it.componentName.trim().uppercase().ifEmpty { "SIN COMPONENTE" } }
+            .map { (compName, entries) ->
+                val count = entries.size
+                val pct = ((count * 100f) / totalDetained).roundToInt().coerceIn(0, 100)
+                val protoCount = entries.map { it.prototypeCode.trim().uppercase() }.distinct().size
+                val topReason = entries
+                    .mapNotNull { entry ->
+                        val trimmed = entry.detainReason.trim()
+                        if (trimmed.isEmpty()) null else normalizeStatusToken(trimmed.uppercase()) to trimmed
+                    }
+                    .groupBy { it.first }
+                    .values
+                    .maxWithOrNull(
+                        compareBy<List<Pair<String, String>>> { it.size }
+                            .thenByDescending { it.first().second },
+                    )
+                    ?.let { bestGroup ->
+                        bestGroup.groupingBy { it.second }.eachCount().maxByOrNull { it.value }?.key ?: bestGroup.first().second
+                    }
+                    .orEmpty()
+
+                DetainedComponentStat(
+                    componentName = compName,
+                    count = count,
+                    percentage = pct,
+                    prototypeCount = protoCount,
+                    topReason = topReason,
+                )
+            }
+            .sortedWith(compareByDescending<DetainedComponentStat> { it.count }.thenBy { it.componentName })
+
+        val reasonStats = yearDetained
+            .groupBy { entry ->
+                val trimmed = entry.detainReason.trim()
+                if (trimmed.isEmpty()) "" else normalizeStatusToken(trimmed.uppercase())
+            }
+            .map { (key, entries) ->
+                val isUnspecified = key.isEmpty()
+                val label = if (isUnspecified) {
+                    "Sin motivo especificado"
+                } else {
+                    entries
+                        .map { it.detainReason.trim() }
+                        .groupingBy { it }
+                        .eachCount()
+                        .entries
+                        .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+                        .first()
+                        .key
+                }
+                val count = entries.size
+                val pct = ((count * 100f) / totalDetained).roundToInt().coerceIn(0, 100)
+                val protoCount = entries.map { it.prototypeCode.trim().uppercase() }.distinct().size
+
+                val compBreakdown = entries
+                    .groupingBy { it.componentName.trim().uppercase().ifEmpty { "SIN COMPONENTE" } }
+                    .eachCount()
+                    .entries
+                    .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+                val topComps = compBreakdown.take(3).joinToString(", ") { (name, c) ->
+                    if (c > 1) "$name ($c)" else name
+                }
+                val extraCount = compBreakdown.size - 3
+                val componentsSummary = if (extraCount > 0) "$topComps +$extraCount más" else topComps
+
+                DetainedReasonStat(
+                    reasonLabel = label,
+                    isUnspecified = isUnspecified,
+                    count = count,
+                    percentage = pct,
+                    prototypeCount = protoCount,
+                    componentsSummary = componentsSummary,
+                )
+            }
+            .sortedWith(
+                compareByDescending<DetainedReasonStat> { it.count }
+                    .thenBy { it.isUnspecified }
+                    .thenBy { it.reasonLabel },
+            )
+
+        return DetainedYearStats(
+            year = year,
+            totalDetainedCount = totalDetained,
+            affectedPrototypesCount = affectedPrototypesCount,
+            distinctComponentsCount = componentStats.size,
+            distinctReasonsCount = reasonStats.count { !it.isUnspecified },
+            componentStats = componentStats,
+            reasonStats = reasonStats,
+        )
     }
 
     private fun extractPrototypeSequence(code: String): Int {

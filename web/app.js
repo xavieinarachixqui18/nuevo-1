@@ -398,6 +398,7 @@ const state = {
   hasRestoredSavedSelection: false,
   expandedHistoryIds: new Set(),
   isDetalleOpen: false,
+  isStatOpen: false,
 };
 
 // Referencias DOM
@@ -445,10 +446,23 @@ const dom = {
 
   detalleView: document.getElementById("detalleView"),
   btnDetalleBack: document.getElementById("btnDetalleBack"),
+  btnStat: document.getElementById("btnStat"),
   detalleHeaderYear: document.getElementById("detalleHeaderYear"),
   detalleYearBanner: document.getElementById("detalleYearBanner"),
   detalleTotalSummary: document.getElementById("detalleTotalSummary"),
   detalleMonthsList: document.getElementById("detalleMonthsList"),
+
+  statView: document.getElementById("statView"),
+  btnStatBack: document.getElementById("btnStatBack"),
+  statHeaderYear: document.getElementById("statHeaderYear"),
+  statKpiDetained: document.getElementById("statKpiDetained"),
+  statKpiComponents: document.getElementById("statKpiComponents"),
+  statKpiReasons: document.getElementById("statKpiReasons"),
+  statEmptyYear: document.getElementById("statEmptyYear"),
+  statComponentsCard: document.getElementById("statComponentsCard"),
+  statComponentsList: document.getElementById("statComponentsList"),
+  statReasonsCard: document.getElementById("statReasonsCard"),
+  statReasonsList: document.getElementById("statReasonsList"),
 
   imageModal: document.getElementById("imageModal"),
   modalComponentName: document.getElementById("modalComponentName"),
@@ -552,6 +566,149 @@ function buildMonthlyDetainedSummary(items, year) {
     rows.push({ month, detainedPrototypes });
   }
   return rows;
+}
+
+function normalizeReasonKey(rawReason) {
+  return String(rawReason || "")
+    .trim()
+    .toUpperCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[_\s]+/g, " ")
+    .trim();
+}
+
+function buildDetainedYearStats(items, year) {
+  if (year == null) {
+    return {
+      year: null,
+      totalDetainedCount: 0,
+      affectedPrototypesCount: 0,
+      distinctComponentsCount: 0,
+      distinctReasonsCount: 0,
+      componentStats: [],
+      reasonStats: [],
+    };
+  }
+  const yearDetained = (items || []).filter(
+    (item) => item.year === year && item.status === "DETENIDO"
+  );
+  if (yearDetained.length === 0) {
+    return {
+      year,
+      totalDetainedCount: 0,
+      affectedPrototypesCount: 0,
+      distinctComponentsCount: 0,
+      distinctReasonsCount: 0,
+      componentStats: [],
+      reasonStats: [],
+    };
+  }
+
+  const totalDetainedCount = yearDetained.length;
+  const affectedPrototypesCount = new Set(
+    yearDetained.map((item) => String(item.prototypeCode || "").trim().toUpperCase())
+  ).size;
+
+  const compMap = new Map();
+  const reasonMap = new Map();
+
+  for (const item of yearDetained) {
+    const compName = String(item.componentName || "").trim().toUpperCase() || "SIN COMPONENTE";
+    const protoCode = String(item.prototypeCode || "").trim().toUpperCase();
+    const trimmedReason = String(item.detainReason || "").trim();
+    const reasonKey = trimmedReason ? normalizeReasonKey(trimmedReason) : "";
+
+    if (!compMap.has(compName)) {
+      compMap.set(compName, { componentName: compName, count: 0, protos: new Set(), reasons: new Map() });
+    }
+    const cEntry = compMap.get(compName);
+    cEntry.count += 1;
+    if (protoCode) cEntry.protos.add(protoCode);
+    if (trimmedReason) {
+      if (!cEntry.reasons.has(reasonKey)) {
+        cEntry.reasons.set(reasonKey, { count: 0, labels: new Map() });
+      }
+      const rObj = cEntry.reasons.get(reasonKey);
+      rObj.count += 1;
+      rObj.labels.set(trimmedReason, (rObj.labels.get(trimmedReason) || 0) + 1);
+    }
+
+    if (!reasonMap.has(reasonKey)) {
+      reasonMap.set(reasonKey, {
+        isUnspecified: !reasonKey,
+        count: 0,
+        labels: new Map(),
+        protos: new Set(),
+        comps: new Map(),
+      });
+    }
+    const gEntry = reasonMap.get(reasonKey);
+    gEntry.count += 1;
+    if (trimmedReason) {
+      gEntry.labels.set(trimmedReason, (gEntry.labels.get(trimmedReason) || 0) + 1);
+    }
+    if (protoCode) gEntry.protos.add(protoCode);
+    gEntry.comps.set(compName, (gEntry.comps.get(compName) || 0) + 1);
+  }
+
+  const componentStats = [...compMap.values()]
+    .map((entry) => {
+      let topReason = "";
+      if (entry.reasons.size > 0) {
+        const bestReasonGroup = [...entry.reasons.values()].sort((a, b) => b.count - a.count)[0];
+        topReason = [...bestReasonGroup.labels.entries()]
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
+      }
+      return {
+        componentName: entry.componentName,
+        count: entry.count,
+        percentage: Math.min(100, Math.max(0, Math.round((entry.count * 100) / totalDetainedCount))),
+        prototypeCount: entry.protos.size,
+        topReason,
+      };
+    })
+    .sort((a, b) => b.count - a.count || a.componentName.localeCompare(b.componentName));
+
+  const reasonStats = [...reasonMap.values()]
+    .map((entry) => {
+      const reasonLabel = entry.isUnspecified
+        ? "Sin motivo especificado"
+        : [...entry.labels.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
+      const sortedComps = [...entry.comps.entries()].sort(
+        (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
+      );
+      const topComps = sortedComps
+        .slice(0, 3)
+        .map(([name, c]) => (c > 1 ? `${name} (${c})` : name))
+        .join(", ");
+      const extraCount = sortedComps.length - 3;
+      const componentsSummary = extraCount > 0 ? `${topComps} +${extraCount} más` : topComps;
+      return {
+        reasonLabel,
+        isUnspecified: entry.isUnspecified,
+        count: entry.count,
+        percentage: Math.min(100, Math.max(0, Math.round((entry.count * 100) / totalDetainedCount))),
+        prototypeCount: entry.protos.size,
+        componentsSummary,
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.count - a.count ||
+        Number(a.isUnspecified) - Number(b.isUnspecified) ||
+        a.reasonLabel.localeCompare(b.reasonLabel)
+    );
+
+  return {
+    year,
+    totalDetainedCount,
+    affectedPrototypesCount,
+    distinctComponentsCount: componentStats.length,
+    distinctReasonsCount: reasonStats.filter((r) => !r.isUnspecified).length,
+    componentStats,
+    reasonStats,
+  };
 }
 
 function persistCurrentSelection() {
@@ -797,6 +954,7 @@ function render() {
 
   renderComponentsList(components);
   renderDetalleView();
+  renderStatView();
 }
 
 function renderComponentsList(components) {
@@ -854,10 +1012,6 @@ function renderComponentsList(components) {
       badge.innerHTML = `<svg class="status-badge-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${meta.iconPath}"/></svg>`;
       const badgeText = document.createElement("span");
       badgeText.textContent = item.statusLabel;
-      if (item.status === "DETENIDO") {
-        badgeText.className = "detenido-badge-text";
-        badgeText.dataset.baseLabel = item.statusLabel;
-      }
       badge.appendChild(badgeText);
       if (item.status === "VALIDADO") {
         ["sparkle-1", "sparkle-2", "sparkle-3"].forEach((sparkleClass) => {
@@ -981,29 +1135,6 @@ function renderComponentsList(components) {
     wrapper.appendChild(historyDropdown);
     dom.componentsList.appendChild(wrapper);
   }
-  syncDetenidoBadgeLabels();
-}
-
-function shouldShowDetenidoAltLabel(nowMs = Date.now()) {
-  const phase = (nowMs % 4800) / 4800;
-  return phase >= 0.62 && phase <= 0.96;
-}
-
-function syncDetenidoBadgeLabels() {
-  if (!dom.componentsList) return;
-  const showAlt = shouldShowDetenidoAltLabel();
-  const spans = dom.componentsList.querySelectorAll(".detenido-badge-text");
-  for (const span of spans) {
-    const baseLabel = span.dataset.baseLabel || "DETENIDO";
-    const targetText = showAlt ? "NO LIBERADO POR CALIDAD" : baseLabel;
-    if (span.textContent !== targetText) {
-      span.textContent = targetText;
-    }
-    const badgeEl = span.closest(".status-badge");
-    if (badgeEl) {
-      badgeEl.classList.toggle("is-alt-label", showAlt);
-    }
-  }
 }
 
 function renderDetalleView() {
@@ -1110,6 +1241,103 @@ function renderDetalleView() {
   }
 }
 
+function createStatRankRow({ rank, title, countText, metaText, barPercent, isReason, isUnspecified }) {
+  const row = document.createElement("div");
+  row.className = "stat-rank-row";
+
+  const top = document.createElement("div");
+  top.className = "stat-rank-top";
+
+  const rankBadge = document.createElement("span");
+  rankBadge.className = "stat-rank-badge";
+  rankBadge.textContent = `#${rank}`;
+
+  const titleEl = document.createElement("div");
+  titleEl.className = "stat-rank-title" + (isUnspecified ? " is-unspecified" : "");
+  titleEl.textContent = title;
+
+  const countBadge = document.createElement("span");
+  countBadge.className = "stat-rank-count";
+  countBadge.textContent = countText;
+
+  top.appendChild(rankBadge);
+  top.appendChild(titleEl);
+  top.appendChild(countBadge);
+
+  const track = document.createElement("div");
+  track.className = "stat-bar-track";
+  const fill = document.createElement("div");
+  fill.className =
+    "stat-bar-fill" +
+    (isUnspecified ? " is-unspecified" : isReason ? " is-reason" : "");
+  fill.style.width = `${Math.max(6, Math.min(100, barPercent))}%`;
+  track.appendChild(fill);
+
+  const metaEl = document.createElement("div");
+  metaEl.className = "stat-rank-meta";
+  metaEl.textContent = metaText;
+
+  row.appendChild(top);
+  row.appendChild(track);
+  row.appendChild(metaEl);
+  return row;
+}
+
+function renderStatView() {
+  const years = getAvailableYears();
+  const detailYear = state.selectedYear != null ? state.selectedYear : years[0] ?? null;
+  const yearLabel = detailYear != null ? `AÑO ${detailYear}` : "SIN AÑO";
+  dom.statHeaderYear.textContent = yearLabel;
+
+  const stats = buildDetainedYearStats(state.allItems, detailYear);
+  dom.statKpiDetained.textContent = String(stats.totalDetainedCount);
+  dom.statKpiComponents.textContent = String(stats.distinctComponentsCount);
+  dom.statKpiReasons.textContent = String(stats.distinctReasonsCount);
+
+  const hasStats = stats.totalDetainedCount > 0;
+  dom.statEmptyYear.classList.toggle("hidden", hasStats);
+  dom.statComponentsCard.classList.toggle("hidden", !hasStats);
+  dom.statReasonsCard.classList.toggle("hidden", !hasStats);
+
+  dom.statComponentsList.innerHTML = "";
+  dom.statReasonsList.innerHTML = "";
+  if (!hasStats) return;
+
+  const maxCompCount = Math.max(1, ...stats.componentStats.map((c) => c.count));
+  stats.componentStats.forEach((comp, idx) => {
+    const metaText = comp.topReason
+      ? `${comp.prototypeCount} prototipos • Motivo principal: ${comp.topReason}`
+      : `${comp.prototypeCount} prototipos afectados`;
+    dom.statComponentsList.appendChild(
+      createStatRankRow({
+        rank: idx + 1,
+        title: comp.componentName,
+        countText: `${comp.count} (${comp.percentage}%)`,
+        metaText,
+        barPercent: (comp.count * 100) / maxCompCount,
+        isReason: false,
+        isUnspecified: false,
+      })
+    );
+  });
+
+  const maxReasonCount = Math.max(1, ...stats.reasonStats.map((r) => r.count));
+  stats.reasonStats.forEach((reason, idx) => {
+    const metaText = `${reason.prototypeCount} prototipos • ${reason.componentsSummary}`;
+    dom.statReasonsList.appendChild(
+      createStatRankRow({
+        rank: idx + 1,
+        title: reason.reasonLabel,
+        countText: `${reason.count} (${reason.percentage}%)`,
+        metaText,
+        barPercent: (reason.count * 100) / maxReasonCount,
+        isReason: true,
+        isUnspecified: reason.isUnspecified,
+      })
+    );
+  });
+}
+
 function openDetalleView() {
   if (state.isDetalleOpen) return;
   closeAllMenus();
@@ -1128,12 +1356,46 @@ function openDetalleView() {
 
 function closeDetalleView({ fromPopState = false } = {}) {
   if (!state.isDetalleOpen) return;
+  if (state.isStatOpen) {
+    closeStatView({ fromPopState });
+  }
   state.isDetalleOpen = false;
   dom.appShell.classList.remove("is-detalle-open");
   dom.detalleView.setAttribute("aria-hidden", "true");
   if (!fromPopState) {
     try {
       if (window.history.state && window.history.state.detalleOpen) {
+        window.history.back();
+      }
+    } catch {
+      // Ignorar en entornos sin history API
+    }
+  }
+}
+
+function openStatView() {
+  if (state.isStatOpen) return;
+  renderStatView();
+  state.isStatOpen = true;
+  dom.appShell.classList.add("is-stat-open");
+  dom.statView.setAttribute("aria-hidden", "false");
+  try {
+    if (!window.history.state || !window.history.state.statOpen) {
+      window.history.pushState({ detalleOpen: true, statOpen: true }, "");
+    }
+  } catch {
+    // Ignorar en entornos sin history API
+  }
+}
+
+function closeStatView({ fromPopState = false } = {}) {
+  if (!state.isStatOpen) return;
+  state.isStatOpen = false;
+  dom.appShell.classList.remove("is-stat-open");
+  dom.statView.setAttribute("aria-hidden", "true");
+  if (!fromPopState) {
+    try {
+      if (window.history.state && window.history.state.statOpen) {
         window.history.back();
       }
     } catch {
@@ -1949,12 +2211,18 @@ function init() {
     if (e.key === "Escape") {
       closeAllMenus();
       closeImageModal();
-      closeDetalleView();
+      if (state.isStatOpen) {
+        closeStatView();
+      } else {
+        closeDetalleView();
+      }
     }
   });
 
   window.addEventListener("popstate", () => {
-    if (state.isDetalleOpen) {
+    if (state.isStatOpen) {
+      closeStatView({ fromPopState: true });
+    } else if (state.isDetalleOpen) {
       closeDetalleView({ fromPopState: true });
     }
   });
@@ -1963,6 +2231,8 @@ function init() {
   dom.btnRetry.addEventListener("click", () => fetchData({ silent: false }));
   dom.btnDetalle.addEventListener("click", openDetalleView);
   dom.btnDetalleBack.addEventListener("click", () => closeDetalleView());
+  dom.btnStat.addEventListener("click", openStatView);
+  dom.btnStatBack.addEventListener("click", () => closeStatView());
 
   dom.btnMusicToggle.addEventListener("click", () => {
     state.musicEnabled = !state.musicEnabled;
@@ -2033,12 +2303,6 @@ function init() {
       fetchData({ silent: true });
     }
   }, 60000);
-
-  setInterval(() => {
-    if (!document.hidden) {
-      syncDetenidoBadgeLabels();
-    }
-  }, 200);
 }
 
 init();

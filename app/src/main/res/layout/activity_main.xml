@@ -853,6 +853,35 @@
                         android:textStyle="bold"
                         tools:text="3 prototipos con estatus DETENIDO" />
                 </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnStat"
+                    style="@style/Widget.Material3.Button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:contentDescription="@string/cd_open_stat"
+                    android:insetTop="4dp"
+                    android:insetBottom="4dp"
+                    android:minWidth="0dp"
+                    android:minHeight="48dp"
+                    android:paddingStart="12dp"
+                    android:paddingTop="0dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="0dp"
+                    android:text="@string/action_stat"
+                    android:textAllCaps="true"
+                    android:textColor="@color/md_theme_onPrimary"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="@color/dark_red_primary"
+                    app:cornerRadius="8dp"
+                    app:icon="@drawable/ic_bar_chart"
+                    app:iconPadding="5dp"
+                    app:iconSize="16dp"
+                    app:iconTint="@color/md_theme_onPrimary"
+                    app:strokeColor="@color/dark_red_deep"
+                    app:strokeWidth="1dp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -893,5 +922,9 @@
             </LinearLayout>
         </ScrollView>
     </LinearLayout>
+
+    <include
+        android:id="@+id/layoutStatScreen"
+        layout="@layout/layout_stat_screen" />
 
 </FrameLayout>

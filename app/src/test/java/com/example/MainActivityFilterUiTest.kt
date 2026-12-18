@@ -401,5 +401,25 @@ class MainActivityFilterUiTest {
         assertTrue(protoCard.contentDescription.toString().contains("DETENIDO"))
         assertTrue(!protoCard.contentDescription.toString().contains("Manufactura lo usará así"))
         assertTrue(!protoCard.contentDescription.toString().contains("Ingeniería lo usará así"))
+
+        val btnStat = activity.findViewById<android.widget.Button>(R.id.btnStat)
+        val statContainer = activity.findViewById<android.view.View>(R.id.layoutStatScreen)
+        assertEquals("STAT", btnStat.text.toString())
+        assertEquals(android.view.View.GONE, statContainer.visibility)
+
+        btnStat.performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(android.view.View.VISIBLE, statContainer.visibility)
+        assertEquals("3", activity.findViewById<android.widget.TextView>(R.id.tvStatKpiDetainedValue).text.toString())
+        assertEquals("3", activity.findViewById<android.widget.TextView>(R.id.tvStatKpiComponentsValue).text.toString())
+        assertEquals("3", activity.findViewById<android.widget.TextView>(R.id.tvStatKpiReasonsValue).text.toString())
+        assertEquals(3, activity.findViewById<android.widget.LinearLayout>(R.id.layoutStatComponentsList).childCount)
+        assertEquals(3, activity.findViewById<android.widget.LinearLayout>(R.id.layoutStatReasonsList).childCount)
+
+        activity.findViewById<android.view.View>(R.id.btnStatBack).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(android.view.View.GONE, statContainer.visibility)
+        assertEquals(android.view.View.VISIBLE, activity.findViewById<android.view.View>(R.id.detalleScreenContainer).visibility)
     }
 }

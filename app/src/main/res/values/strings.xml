@@ -26,7 +26,6 @@
     <string name="status_validado">VALIDADO</string>
     <string name="status_no_revisado">NO REVISADO</string>
     <string name="status_detenido">DETENIDO</string>
-    <string name="status_detenido_alt">NO LIBERADO POR CALIDAD</string>
     <string name="history_dropdown_title_format">Historial de cambios (%1$d)</string>
     <string name="cd_toggle_status_history">Mostrar historial de cambios de estatus del %1$s</string>
     <string name="cd_component_image">Imagen del componente %1$s</string>
@@ -64,4 +63,18 @@
     <string name="cd_back">Volver a la pantalla principal</string>
     <string name="status_stamp_manufactura">Manufactura lo usará así, sin desviación</string>
     <string name="status_stamp_ingenieria">Ingeniería lo usará así, sin desviación</string>
+    <string name="action_stat">STAT</string>
+    <string name="cd_open_stat">Ver estadísticas de componentes y motivos</string>
+    <string name="cd_stat_back">Volver al resumen de detenidos</string>
+    <string name="stat_screen_title">STAT • ESTADÍSTICAS</string>
+    <string name="stat_kpi_detained_label">Detenciones</string>
+    <string name="stat_kpi_components_label">Componentes</string>
+    <string name="stat_kpi_reasons_label">Motivos</string>
+    <string name="stat_section_components">COMPONENTES MÁS DETENIDOS</string>
+    <string name="stat_section_reasons">MOTIVOS DE DETENCIÓN</string>
+    <string name="stat_count_pct_format">%1$d (%2$d%%)</string>
+    <string name="stat_component_meta_format">%1$d prototipos • Motivo principal: %2$s</string>
+    <string name="stat_component_meta_no_reason_format">%1$d prototipos afectados</string>
+    <string name="stat_reason_meta_format">%1$d prototipos • %2$s</string>
+    <string name="stat_empty_year">No hay estadísticas de componentes ni motivos detenidos en este año.</string>
 </resources>

@@ -19,6 +19,7 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.Window
 import android.view.animation.LinearInterpolator
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
@@ -47,9 +48,10 @@ import com.example.databinding.ActivityMainBinding
 import com.example.databinding.DialogImagePreviewBinding
 import com.example.databinding.ItemDetalleMonthRowBinding
 import com.example.databinding.ItemDetallePrototypeChipBinding
+import com.example.databinding.ItemStatRankRowBinding
+import com.example.domain.DetainedYearStats
 import com.example.domain.MonthInfo
 import com.example.domain.MonthlyDetainedSummary
-import com.example.domain.StatusStampType
 import com.example.domain.SubassemblyItem
 import com.example.ui.MainUiState
 import com.example.ui.MainViewModel
@@ -84,11 +86,20 @@ class MainActivity : AppCompatActivity() {
     private var renderedPrototypes: List<String> = emptyList()
     private var renderedDetailYear: Int? = Int.MIN_VALUE
     private var renderedDetailSummary: List<MonthlyDetainedSummary> = emptyList()
+    private var renderedStatYear: Int? = Int.MIN_VALUE
+    private var renderedYearStats: DetainedYearStats? = null
     private var isDetalleVisible: Boolean = false
+    private var isStatVisible: Boolean = false
 
     private val detalleBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             closeDetalleScreen()
+        }
+    }
+
+    private val statBackCallback = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            closeStatScreen()
         }
     }
 
@@ -106,6 +117,7 @@ class MainActivity : AppCompatActivity() {
         musicPlayer = ChristmasMusicPlayer(this)
         horseNeighPlayer = HorseNeighPlayer()
         onBackPressedDispatcher.addCallback(this, detalleBackCallback)
+        onBackPressedDispatcher.addCallback(this, statBackCallback)
 
         applyEdgeToEdgeInsets()
         setupDropdownIconColors()
@@ -153,6 +165,8 @@ class MainActivity : AppCompatActivity() {
         val initialFooterBottomPadding = binding.layoutFooter.paddingBottom
         val initialDetalleHeaderTopPadding = binding.layoutDetalleHeader.paddingTop
         val initialDetalleScrollBottomPadding = binding.scrollDetalleMonths.paddingBottom
+        val initialStatHeaderTopPadding = binding.layoutStatScreen.layoutStatHeader.paddingTop
+        val initialStatScrollBottomPadding = binding.layoutStatScreen.scrollStatContent.paddingBottom
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.rootLayout) { _, windowInsets ->
             val systemBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -160,6 +174,12 @@ class MainActivity : AppCompatActivity() {
             binding.layoutFooter.updatePadding(bottom = initialFooterBottomPadding + systemBars.bottom)
             binding.layoutDetalleHeader.updatePadding(top = initialDetalleHeaderTopPadding + systemBars.top)
             binding.scrollDetalleMonths.updatePadding(bottom = initialDetalleScrollBottomPadding + systemBars.bottom)
+            binding.layoutStatScreen.layoutStatHeader.updatePadding(
+                top = initialStatHeaderTopPadding + systemBars.top,
+            )
+            binding.layoutStatScreen.scrollStatContent.updatePadding(
+                bottom = initialStatScrollBottomPadding + systemBars.bottom,
+            )
             windowInsets
         }
     }
@@ -243,6 +263,12 @@ class MainActivity : AppCompatActivity() {
         binding.btnDetalleBack.setOnClickListener {
             closeDetalleScreen()
         }
+        binding.btnStat.setOnClickListener {
+            openStatScreen()
+        }
+        binding.layoutStatScreen.btnStatBack.setOnClickListener {
+            closeStatScreen()
+        }
     }
 
     private fun openDetalleScreen() {
@@ -309,6 +335,77 @@ class MainActivity : AppCompatActivity() {
                 if (!isDetalleVisible) {
                     binding.detalleScreenContainer.visibility = View.GONE
                     binding.detalleScreenContainer.translationX = 0f
+                }
+            }
+            .start()
+    }
+
+    private fun openStatScreen() {
+        if (isStatVisible) return
+        isStatVisible = true
+        statBackCallback.isEnabled = true
+
+        val statRoot = binding.layoutStatScreen.statScreenContainer
+        binding.detalleScreenContainer.animate().cancel()
+        statRoot.animate().cancel()
+        statRoot.visibility = View.VISIBLE
+
+        val width = binding.rootLayout.width.toFloat()
+        if (width <= 0f) {
+            statRoot.translationX = 0f
+            binding.detalleScreenContainer.translationX = 0f
+            binding.detalleScreenContainer.alpha = 1f
+            return
+        }
+
+        val interpolator = FastOutSlowInInterpolator()
+        statRoot.translationX = width
+        statRoot.animate()
+            .translationX(0f)
+            .setDuration(260L)
+            .setInterpolator(interpolator)
+            .start()
+        binding.detalleScreenContainer.animate()
+            .translationX(-width * 0.2f)
+            .alpha(0.55f)
+            .setDuration(260L)
+            .setInterpolator(interpolator)
+            .start()
+    }
+
+    private fun closeStatScreen() {
+        if (!isStatVisible) return
+        isStatVisible = false
+        statBackCallback.isEnabled = false
+
+        val statRoot = binding.layoutStatScreen.statScreenContainer
+        binding.detalleScreenContainer.animate().cancel()
+        statRoot.animate().cancel()
+
+        val width = binding.rootLayout.width.toFloat()
+        if (width <= 0f) {
+            statRoot.visibility = View.GONE
+            statRoot.translationX = 0f
+            binding.detalleScreenContainer.translationX = 0f
+            binding.detalleScreenContainer.alpha = 1f
+            return
+        }
+
+        val interpolator = FastOutSlowInInterpolator()
+        binding.detalleScreenContainer.animate()
+            .translationX(0f)
+            .alpha(1f)
+            .setDuration(240L)
+            .setInterpolator(interpolator)
+            .start()
+        statRoot.animate()
+            .translationX(width)
+            .setDuration(240L)
+            .setInterpolator(interpolator)
+            .withEndAction {
+                if (!isStatVisible) {
+                    statRoot.visibility = View.GONE
+                    statRoot.translationX = 0f
                 }
             }
             .start()
@@ -645,6 +742,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         renderDetalleSummary(state.detailYear, state.monthlyDetainedSummary)
+        renderStatSummary(state.detailYear, state.detainedYearStats)
     }
 
     private fun renderDetalleSummary(
@@ -775,6 +873,179 @@ class MainActivity : AppCompatActivity() {
 
             binding.layoutDetalleMonthsList.addView(rowBinding.root)
         }
+    }
+
+    private fun renderStatSummary(
+        detailYear: Int?,
+        stats: DetainedYearStats,
+    ) {
+        if (renderedStatYear == detailYear && renderedYearStats == stats) return
+        renderedStatYear = detailYear
+        renderedYearStats = stats
+
+        val statBinding = binding.layoutStatScreen
+        val yearText = if (detailYear != null) {
+            getString(R.string.detail_year_format, detailYear)
+        } else {
+            getString(R.string.detail_no_year)
+        }
+        statBinding.tvStatHeaderYear.text = yearText
+
+        statBinding.tvStatKpiDetainedValue.text = stats.totalDetainedCount.toString()
+        statBinding.tvStatKpiComponentsValue.text = stats.distinctComponentsCount.toString()
+        statBinding.tvStatKpiReasonsValue.text = stats.distinctReasonsCount.toString()
+
+        val hasStats = stats.totalDetainedCount > 0
+        statBinding.tvStatEmptyYear.visibility = if (hasStats) View.GONE else View.VISIBLE
+        statBinding.cardStatComponents.visibility = if (hasStats) View.VISIBLE else View.GONE
+        statBinding.cardStatReasons.visibility = if (hasStats) View.VISIBLE else View.GONE
+
+        statBinding.layoutStatComponentsList.removeAllViews()
+        statBinding.layoutStatReasonsList.removeAllViews()
+        if (!hasStats) return
+
+        val density = resources.displayMetrics.density
+        val strokePx = (1f * density).toInt().coerceAtLeast(1)
+        val rowBorderColor = ContextCompat.getColor(this, R.color.md_theme_outlineVariant)
+        val rankBgColor = ContextCompat.getColor(this, R.color.dark_red_muted)
+        val countBgColor = ContextCompat.getColor(this, R.color.status_detenido_bg)
+        val countBorderColor = ContextCompat.getColor(this, R.color.status_detenido_border)
+        val trackBgColor = ContextCompat.getColor(this, R.color.list_divider)
+        val compBarColor = ContextCompat.getColor(this, R.color.dark_red_primary)
+        val reasonBarColor = ContextCompat.getColor(this, R.color.status_detenido_main)
+        val unspecifiedColor = ContextCompat.getColor(this, R.color.md_theme_onSurfaceVariant)
+        val defaultTitleColor = ContextCompat.getColor(this, R.color.md_theme_onSurface)
+
+        val maxCompCount = stats.componentStats.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
+        stats.componentStats.forEachIndexed { index, comp ->
+            val metaText = if (comp.topReason.isNotBlank()) {
+                getString(R.string.stat_component_meta_format, comp.prototypeCount, comp.topReason)
+            } else {
+                getString(R.string.stat_component_meta_no_reason_format, comp.prototypeCount)
+            }
+            val barPercent = ((comp.count * 100f) / maxCompCount).coerceIn(6f, 100f)
+            val rowView = inflateStatRankRow(
+                parent = statBinding.layoutStatComponentsList,
+                rank = index + 1,
+                title = comp.componentName,
+                countText = getString(R.string.stat_count_pct_format, comp.count, comp.percentage),
+                metaText = metaText,
+                barPercent = barPercent,
+                barColor = compBarColor,
+                titleColor = defaultTitleColor,
+                isTitleItalic = false,
+                density = density,
+                strokePx = strokePx,
+                rowBorderColor = rowBorderColor,
+                rankBgColor = rankBgColor,
+                countBgColor = countBgColor,
+                countBorderColor = countBorderColor,
+                trackBgColor = trackBgColor,
+            )
+            statBinding.layoutStatComponentsList.addView(rowView)
+        }
+
+        val maxReasonCount = stats.reasonStats.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
+        stats.reasonStats.forEachIndexed { index, reason ->
+            val metaText = getString(
+                R.string.stat_reason_meta_format,
+                reason.prototypeCount,
+                reason.componentsSummary,
+            )
+            val barPercent = ((reason.count * 100f) / maxReasonCount).coerceIn(6f, 100f)
+            val rowView = inflateStatRankRow(
+                parent = statBinding.layoutStatReasonsList,
+                rank = index + 1,
+                title = reason.reasonLabel,
+                countText = getString(R.string.stat_count_pct_format, reason.count, reason.percentage),
+                metaText = metaText,
+                barPercent = barPercent,
+                barColor = if (reason.isUnspecified) unspecifiedColor else reasonBarColor,
+                titleColor = if (reason.isUnspecified) unspecifiedColor else defaultTitleColor,
+                isTitleItalic = reason.isUnspecified,
+                density = density,
+                strokePx = strokePx,
+                rowBorderColor = rowBorderColor,
+                rankBgColor = rankBgColor,
+                countBgColor = countBgColor,
+                countBorderColor = countBorderColor,
+                trackBgColor = trackBgColor,
+            )
+            statBinding.layoutStatReasonsList.addView(rowView)
+        }
+    }
+
+    private fun inflateStatRankRow(
+        parent: LinearLayout,
+        rank: Int,
+        title: String,
+        countText: String,
+        metaText: String,
+        barPercent: Float,
+        barColor: Int,
+        titleColor: Int,
+        isTitleItalic: Boolean,
+        density: Float,
+        strokePx: Int,
+        rowBorderColor: Int,
+        rankBgColor: Int,
+        countBgColor: Int,
+        countBorderColor: Int,
+        trackBgColor: Int,
+    ): View {
+        val rowBinding = ItemStatRankRowBinding.inflate(layoutInflater, parent, false)
+        rowBinding.root.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 10f * density
+            setColor(Color.WHITE)
+            setStroke(strokePx, rowBorderColor)
+        }
+        rowBinding.tvStatRankBadge.text = "#$rank"
+        rowBinding.tvStatRankBadge.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 999f * density
+            setColor(rankBgColor)
+        }
+
+        rowBinding.tvStatRowTitle.text = title
+        rowBinding.tvStatRowTitle.setTextColor(titleColor)
+        rowBinding.tvStatRowTitle.setTypeface(
+            Typeface.SANS_SERIF,
+            if (isTitleItalic) Typeface.ITALIC else Typeface.BOLD,
+        )
+
+        rowBinding.tvStatRowCount.text = countText
+        rowBinding.tvStatRowCount.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 999f * density
+            setColor(countBgColor)
+            setStroke(strokePx, countBorderColor)
+        }
+
+        rowBinding.layoutStatBarTrack.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 999f * density
+            setColor(trackBgColor)
+        }
+        rowBinding.viewStatBarFill.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 999f * density
+            setColor(barColor)
+        }
+        rowBinding.viewStatBarFill.layoutParams = LinearLayout.LayoutParams(
+            0,
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            barPercent,
+        )
+        rowBinding.viewStatBarSpacer.layoutParams = LinearLayout.LayoutParams(
+            0,
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            (100f - barPercent).coerceAtLeast(0f),
+        )
+
+        rowBinding.tvStatRowMeta.text = metaText
+        rowBinding.root.contentDescription = "$title: $countText. $metaText"
+        return rowBinding.root
     }
 
     private fun showImagePreviewDialog(item: SubassemblyItem) {

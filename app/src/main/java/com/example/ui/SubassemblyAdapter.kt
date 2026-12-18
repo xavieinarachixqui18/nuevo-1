@@ -72,7 +72,6 @@ class SubassemblyAdapter(
         private var boundStatus: ValidationStatus? = null
         private var boundStatusLabel: String = ""
         private var boundStampType: StatusStampType = StatusStampType.NONE
-        private var isShowingAltDetenidoText: Boolean = false
         private var statusAnimator: ValueAnimator? = null
         private var currentPillDrawable: GradientDrawable? = null
 
@@ -81,7 +80,6 @@ class SubassemblyAdapter(
             boundStatus = item.status
             boundStatusLabel = item.statusLabel
             boundStampType = item.statusStampType
-            isShowingAltDetenidoText = false
             val context = binding.root.context
             val isCompact = item.status == ValidationStatus.VALIDADO || item.status == ValidationStatus.DETENIDO
             applyRowSizing(isCompact = isCompact)
@@ -350,9 +348,6 @@ class SubassemblyAdapter(
             val blackInk = ContextCompat.getColor(context, R.color.stamp_ink_black)
             val redSilhouetteBase = ContextCompat.getColor(context, R.color.stamp_silhouette_red)
 
-            val baseLabel = boundStatusLabel.ifBlank { context.getString(R.string.status_detenido) }
-            val altLabel = context.getString(R.string.status_detenido_alt)
-
             val evaluator = ArgbEvaluator()
             statusAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = 4800L
@@ -377,16 +372,6 @@ class SubassemblyAdapter(
                         pillDrawable.setStroke(strokePx, borderColor)
                         binding.layoutStatusBadge.scaleX = scale
                         binding.layoutStatusBadge.scaleY = scale
-
-                        val showAlt = shouldShowDetenidoAltLabel(cyclePhase)
-                        if (showAlt != isShowingAltDetenidoText) {
-                            isShowingAltDetenidoText = showAlt
-                            binding.tvStatusLabel.text = if (showAlt) altLabel else baseLabel
-                            binding.tvStatusLabel.setTextSize(
-                                TypedValue.COMPLEX_UNIT_SP,
-                                if (showAlt) 8.0f else 12f * 0.8f,
-                            )
-                        }
                     }
 
                     if (boundStampType != StatusStampType.NONE &&
@@ -483,17 +468,6 @@ class SubassemblyAdapter(
         fun stopStatusAnimation() {
             statusAnimator?.cancel()
             statusAnimator = null
-            if (isShowingAltDetenidoText) {
-                isShowingAltDetenidoText = false
-                if (boundStatusLabel.isNotBlank()) {
-                    binding.tvStatusLabel.text = boundStatusLabel
-                }
-                val isCompact = boundStatus == ValidationStatus.VALIDADO || boundStatus == ValidationStatus.DETENIDO
-                binding.tvStatusLabel.setTextSize(
-                    TypedValue.COMPLEX_UNIT_SP,
-                    12f * (if (isCompact) 0.8f else 1f),
-                )
-            }
             binding.layoutStatusBadge.scaleX = 1f
             binding.layoutStatusBadge.scaleY = 1f
             binding.layoutStatusBadge.alpha = 1f
@@ -611,19 +585,6 @@ class SubassemblyAdapter(
             val alpha = 0.12f + 0.88f * wave
             val scale = 0.42f + 0.78f * wave
             return alpha to scale
-        }
-
-        fun evaluateDetenidoDisplayText(cyclePhase: Float): String {
-            return if (shouldShowDetenidoAltLabel(cyclePhase)) {
-                "NO LIBERADO POR CALIDAD"
-            } else {
-                "DETENIDO"
-            }
-        }
-
-        fun shouldShowDetenidoAltLabel(cyclePhase: Float): Boolean {
-            val p = ((cyclePhase % 1f) + 1f) % 1f
-            return p in 0.62f..0.96f
         }
 
         fun evaluateStampInkFraction(cyclePhase: Float): Float {
