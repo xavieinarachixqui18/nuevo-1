@@ -716,6 +716,9 @@ class PrototypeParserAndViewModelTest {
         assertEquals(0f, com.example.ui.SubassemblyAdapter.evaluateStampInkFraction(0f), 0.001f)
         assertEquals(1f, com.example.ui.SubassemblyAdapter.evaluateStampInkFraction(0.25f), 0.001f)
         assertEquals(0f, com.example.ui.SubassemblyAdapter.evaluateStampInkFraction(0.50f), 0.001f)
+        assertEquals(1f, com.example.ui.SubassemblyAdapter.evaluateStampScale(0f), 0.001f)
+        assertEquals(1.15f, com.example.ui.SubassemblyAdapter.evaluateStampScale(0.25f), 0.001f)
+        assertEquals(1f, com.example.ui.SubassemblyAdapter.evaluateStampScale(0.50f), 0.001f)
     }
 
     @Test

@@ -1385,10 +1385,11 @@ body {
 }
 
 .status-stamp-overlay {
+  --stamp-rotate: -4.5deg;
   position: absolute;
   top: 50%;
   left: 38%;
-  transform: translate(-50%, -50%) rotate(-4.5deg);
+  transform: translate(-50%, -50%) rotate(var(--stamp-rotate)) scale(1);
   max-width: 175px;
   padding: 2px 7px;
   border-radius: 6px;
@@ -1404,15 +1405,19 @@ body {
   pointer-events: none;
   user-select: none;
   z-index: 4;
+  transform-origin: center center;
+  will-change: transform, color;
   animation: stamp-ink-red-black 2.4s ease-in-out infinite;
 }
 
 .status-stamp-overlay.is-row-stamp {
+  --stamp-rotate: -2.5deg;
   position: static;
   top: auto;
   left: auto;
-  transform: rotate(-2.5deg);
+  transform: rotate(var(--stamp-rotate)) scale(1);
   max-width: 178px;
+  animation: stamp-ink-red-black-row 2.4s ease-in-out infinite;
 }
 
 .status-stamp-overlay.stamp-manufactura {
@@ -1428,16 +1433,26 @@ body {
 @keyframes stamp-ink-red-black {
   0%, 100% {
     color: #DC2626;
-    text-shadow: 0 0 0 rgba(220, 38, 38, 0), 0 0 2px rgba(220, 38, 38, 0.2);
+    text-shadow: none;
+    transform: translate(-50%, -50%) rotate(var(--stamp-rotate)) scale(1);
   }
   50% {
     color: #000000;
-    text-shadow:
-      -1px -1px 0 rgba(220, 38, 38, 0.92),
-       1px -1px 0 rgba(220, 38, 38, 0.92),
-      -1px  1px 0 rgba(220, 38, 38, 0.92),
-       1px  1px 0 rgba(220, 38, 38, 0.92),
-       0    0   4px rgba(220, 38, 38, 0.85);
+    text-shadow: none;
+    transform: translate(-50%, -50%) rotate(var(--stamp-rotate)) scale(1.15);
+  }
+}
+
+@keyframes stamp-ink-red-black-row {
+  0%, 100% {
+    color: #DC2626;
+    text-shadow: none;
+    transform: rotate(var(--stamp-rotate)) scale(1);
+  }
+  50% {
+    color: #000000;
+    text-shadow: none;
+    transform: rotate(var(--stamp-rotate)) scale(1.15);
   }
 }
 

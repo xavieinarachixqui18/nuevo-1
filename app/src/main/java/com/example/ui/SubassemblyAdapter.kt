@@ -178,6 +178,8 @@ class SubassemblyAdapter(
                 stampView.visibility = View.GONE
                 stampView.text = ""
                 stampView.background = null
+                stampView.scaleX = 1f
+                stampView.scaleY = 1f
                 stampView.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
                 return
             }
@@ -206,6 +208,8 @@ class SubassemblyAdapter(
             stampView.setTypeface(Typeface.SANS_SERIF, Typeface.BOLD)
             stampView.paint.isFakeBoldText = true
             stampView.alpha = 0.78f
+            stampView.scaleX = 1f
+            stampView.scaleY = 1f
             stampView.setTextColor(ContextCompat.getColor(context, R.color.stamp_ink_red))
             stampView.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
             stampView.background = GradientDrawable().apply {
@@ -346,7 +350,6 @@ class SubassemblyAdapter(
 
             val redInk = ContextCompat.getColor(context, R.color.stamp_ink_red)
             val blackInk = ContextCompat.getColor(context, R.color.stamp_ink_black)
-            val redSilhouetteBase = ContextCompat.getColor(context, R.color.stamp_silhouette_red)
 
             val evaluator = ArgbEvaluator()
             statusAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -379,21 +382,11 @@ class SubassemblyAdapter(
                     ) {
                         val inkFraction = evaluateStampInkFraction(cyclePhase)
                         val inkColor = evaluator.evaluate(inkFraction, redInk, blackInk) as Int
-                        val silhouetteAlpha = (245f * inkFraction).roundToInt().coerceIn(0, 255)
-                        val silhouetteColor = Color.argb(
-                            silhouetteAlpha,
-                            Color.red(redSilhouetteBase),
-                            Color.green(redSilhouetteBase),
-                            Color.blue(redSilhouetteBase),
-                        )
-                        val silhouetteRadius = 3.8f * density * inkFraction
+                        val stampScale = evaluateStampScale(cyclePhase)
                         binding.tvStatusStampOverlay.setTextColor(inkColor)
-                        binding.tvStatusStampOverlay.setShadowLayer(
-                            silhouetteRadius,
-                            0f,
-                            0f,
-                            silhouetteColor,
-                        )
+                        binding.tvStatusStampOverlay.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
+                        binding.tvStatusStampOverlay.scaleX = stampScale
+                        binding.tvStatusStampOverlay.scaleY = stampScale
                     }
                 }
                 start()
@@ -471,6 +464,9 @@ class SubassemblyAdapter(
             binding.layoutStatusBadge.scaleX = 1f
             binding.layoutStatusBadge.scaleY = 1f
             binding.layoutStatusBadge.alpha = 1f
+            binding.tvStatusStampOverlay.scaleX = 1f
+            binding.tvStatusStampOverlay.scaleY = 1f
+            binding.tvStatusStampOverlay.setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
             binding.ivStatusIcon.clearColorFilter()
             hideSparkleStars()
         }
@@ -590,6 +586,11 @@ class SubassemblyAdapter(
         fun evaluateStampInkFraction(cyclePhase: Float): Float {
             val p = ((cyclePhase % 1f) + 1f) % 1f
             return ((1.0 - cos(2.0 * PI * 2.0 * p)) * 0.5).toFloat().coerceIn(0f, 1f)
+        }
+
+        fun evaluateStampScale(cyclePhase: Float): Float {
+            val inkFraction = evaluateStampInkFraction(cyclePhase)
+            return 1f + 0.15f * inkFraction
         }
 
         private fun smoothStep(t: Float): Float {
