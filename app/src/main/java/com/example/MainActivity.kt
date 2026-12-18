@@ -1,5 +1,6 @@
 package com.example
 
+import android.Manifest
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.app.Dialog
@@ -9,6 +10,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -23,6 +25,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
@@ -52,14 +55,20 @@ import com.example.databinding.ItemStatRankRowBinding
 import com.example.domain.DetainedYearStats
 import com.example.domain.MonthInfo
 import com.example.domain.MonthlyDetainedSummary
+import com.example.domain.StatusChangeEvent
 import com.example.domain.SubassemblyItem
+import com.example.notifications.StatusNotificationHelper
+import com.example.notifications.StatusWorkScheduler
 import com.example.ui.MainUiState
 import com.example.ui.MainViewModel
 import com.example.ui.NoFilterArrayAdapter
+import com.example.ui.PieSlice
 import com.example.ui.SubassemblyAdapter
 import com.example.ui.UpdateFeedback
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -103,6 +112,25 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ -> }
+
+    private val statPiePalette = intArrayOf(
+        Color.parseColor("#DC2626"),
+        Color.parseColor("#2563EB"),
+        Color.parseColor("#16A34A"),
+        Color.parseColor("#D97706"),
+        Color.parseColor("#7C3AED"),
+        Color.parseColor("#0891B2"),
+        Color.parseColor("#DB2777"),
+        Color.parseColor("#EA580C"),
+        Color.parseColor("#0D9488"),
+        Color.parseColor("#4F46E5"),
+        Color.parseColor("#65A30D"),
+        Color.parseColor("#9333EA"),
+    )
+    private val statUnspecifiedSliceColor = Color.parseColor("#64748B")
+
     companion object {
         @VisibleForTesting
         internal var viewModelFactoryOverride: androidx.lifecycle.ViewModelProvider.Factory? = null
@@ -119,6 +147,10 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, detalleBackCallback)
         onBackPressedDispatcher.addCallback(this, statBackCallback)
 
+        StatusNotificationHelper.ensureChannel(this)
+        requestNotificationPermissionIfNeeded()
+        runCatching { StatusWorkScheduler.schedulePeriodicSync(applicationContext) }
+
         applyEdgeToEdgeInsets()
         setupDropdownIconColors()
         setupRecyclerView()
@@ -130,6 +162,33 @@ class MainActivity : AppCompatActivity() {
         setupHorseTouchAction()
         styleSummaryPills()
         observeUiState()
+        observeStatusChanges()
+        startForegroundStatusPolling()
+        handleNotificationDeepLink(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationDeepLink(intent)
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !StatusNotificationHelper.hasNotificationPermission(this)
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private fun handleNotificationDeepLink(intent: Intent?) {
+        if (intent == null) return
+        val year = intent.getIntExtra(StatusNotificationHelper.EXTRA_TARGET_YEAR, -1)
+        val monthCode = intent.getStringExtra(StatusNotificationHelper.EXTRA_TARGET_MONTH_CODE)
+        val prototypeCode = intent.getStringExtra(StatusNotificationHelper.EXTRA_TARGET_PROTOTYPE)
+        if (year > 0 && !monthCode.isNullOrBlank() && !prototypeCode.isNullOrBlank()) {
+            viewModel.selectPrototypeByCodes(year, monthCode, prototypeCode)
+        }
     }
 
     override fun onStart() {
@@ -266,6 +325,11 @@ class MainActivity : AppCompatActivity() {
         binding.btnStat.setOnClickListener {
             openStatScreen()
         }
+        // Oculto e inactivo temporalmente hasta volver a activarse
+        binding.btnStat.visibility = View.GONE
+        binding.btnStat.alpha = 0f
+        binding.btnStat.isEnabled = false
+        binding.btnStat.isClickable = false
         binding.layoutStatScreen.btnStatBack.setOnClickListener {
             closeStatScreen()
         }
@@ -577,6 +641,45 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun observeStatusChanges() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.statusChangeEvents.collect { changes ->
+                    onStatusChangesDetected(changes)
+                }
+            }
+        }
+    }
+
+    private fun startForegroundStatusPolling() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (isActive) {
+                    delay(60_000L)
+                    viewModel.refresh(silent = true)
+                }
+            }
+        }
+    }
+
+    private fun onStatusChangesDetected(changes: List<StatusChangeEvent>) {
+        if (changes.isEmpty()) return
+        StatusNotificationHelper.showStatusChangesNotification(this, changes)
+        val first = changes.first()
+        val snackMessage = if (changes.size == 1) {
+            "Cambio de estatus: ${first.prototypeCode} • ${first.componentName} (${first.previousStatusLabel} → ${first.newStatusLabel})"
+        } else {
+            "${changes.size} cambios de estatus detectados (ej. ${first.prototypeCode} • ${first.componentName})"
+        }
+        Snackbar.make(binding.rootLayout, snackMessage, Snackbar.LENGTH_LONG)
+            .setAction("Ver") {
+                viewModel.selectPrototypeByCodes(first.year, first.monthCode, first.prototypeCode)
+                closeStatScreen()
+                closeDetalleScreen()
+            }
+            .show()
     }
 
     private fun renderState(state: MainUiState) {
@@ -902,7 +1005,11 @@ class MainActivity : AppCompatActivity() {
 
         statBinding.layoutStatComponentsList.removeAllViews()
         statBinding.layoutStatReasonsList.removeAllViews()
-        if (!hasStats) return
+        if (!hasStats) {
+            statBinding.pieStatComponents.setSlices(emptyList())
+            statBinding.pieStatReasons.setSlices(emptyList())
+            return
+        }
 
         val density = resources.displayMetrics.density
         val strokePx = (1f * density).toInt().coerceAtLeast(1)
@@ -911,13 +1018,22 @@ class MainActivity : AppCompatActivity() {
         val countBgColor = ContextCompat.getColor(this, R.color.status_detenido_bg)
         val countBorderColor = ContextCompat.getColor(this, R.color.status_detenido_border)
         val trackBgColor = ContextCompat.getColor(this, R.color.list_divider)
-        val compBarColor = ContextCompat.getColor(this, R.color.dark_red_primary)
-        val reasonBarColor = ContextCompat.getColor(this, R.color.status_detenido_main)
         val unspecifiedColor = ContextCompat.getColor(this, R.color.md_theme_onSurfaceVariant)
         val defaultTitleColor = ContextCompat.getColor(this, R.color.md_theme_onSurface)
 
+        val componentSlices = stats.componentStats.mapIndexed { index, comp ->
+            PieSlice(
+                label = comp.componentName,
+                value = comp.count,
+                percentage = comp.percentage,
+                color = statPiePalette[index % statPiePalette.size],
+            )
+        }
+        statBinding.pieStatComponents.setSlices(componentSlices)
+
         val maxCompCount = stats.componentStats.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
         stats.componentStats.forEachIndexed { index, comp ->
+            val sliceColor = componentSlices[index].color
             val metaText = if (comp.topReason.isNotBlank()) {
                 getString(R.string.stat_component_meta_format, comp.prototypeCount, comp.topReason)
             } else {
@@ -931,7 +1047,7 @@ class MainActivity : AppCompatActivity() {
                 countText = getString(R.string.stat_count_pct_format, comp.count, comp.percentage),
                 metaText = metaText,
                 barPercent = barPercent,
-                barColor = compBarColor,
+                sliceColor = sliceColor,
                 titleColor = defaultTitleColor,
                 isTitleItalic = false,
                 density = density,
@@ -945,8 +1061,23 @@ class MainActivity : AppCompatActivity() {
             statBinding.layoutStatComponentsList.addView(rowView)
         }
 
+        val reasonSlices = stats.reasonStats.mapIndexed { index, reason ->
+            PieSlice(
+                label = reason.reasonLabel,
+                value = reason.count,
+                percentage = reason.percentage,
+                color = if (reason.isUnspecified) {
+                    statUnspecifiedSliceColor
+                } else {
+                    statPiePalette[index % statPiePalette.size]
+                },
+            )
+        }
+        statBinding.pieStatReasons.setSlices(reasonSlices)
+
         val maxReasonCount = stats.reasonStats.maxOfOrNull { it.count }?.coerceAtLeast(1) ?: 1
         stats.reasonStats.forEachIndexed { index, reason ->
+            val sliceColor = reasonSlices[index].color
             val metaText = getString(
                 R.string.stat_reason_meta_format,
                 reason.prototypeCount,
@@ -960,7 +1091,7 @@ class MainActivity : AppCompatActivity() {
                 countText = getString(R.string.stat_count_pct_format, reason.count, reason.percentage),
                 metaText = metaText,
                 barPercent = barPercent,
-                barColor = if (reason.isUnspecified) unspecifiedColor else reasonBarColor,
+                sliceColor = sliceColor,
                 titleColor = if (reason.isUnspecified) unspecifiedColor else defaultTitleColor,
                 isTitleItalic = reason.isUnspecified,
                 density = density,
@@ -982,7 +1113,7 @@ class MainActivity : AppCompatActivity() {
         countText: String,
         metaText: String,
         barPercent: Float,
-        barColor: Int,
+        sliceColor: Int,
         titleColor: Int,
         isTitleItalic: Boolean,
         density: Float,
@@ -1005,6 +1136,10 @@ class MainActivity : AppCompatActivity() {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 999f * density
             setColor(rankBgColor)
+        }
+        rowBinding.viewStatColorDot.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(sliceColor)
         }
 
         rowBinding.tvStatRowTitle.text = title
@@ -1030,7 +1165,7 @@ class MainActivity : AppCompatActivity() {
         rowBinding.viewStatBarFill.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 999f * density
-            setColor(barColor)
+            setColor(sliceColor)
         }
         rowBinding.viewStatBarFill.layoutParams = LinearLayout.LayoutParams(
             0,

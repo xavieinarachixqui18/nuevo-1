@@ -7,7 +7,7 @@
   <title>Status Prototipos</title>
   <link rel="icon" type="image/jpeg" href="assets/favicon.jpg" />
   <link rel="apple-touch-icon" href="assets/favicon.jpg" />
-  <link rel="stylesheet" href="styles.css?v=20261217-8" />
+  <link rel="stylesheet" href="styles.css?v=20261218-1" />
   <link rel="manifest" href="manifest.json" />
 </head>
 <body>
@@ -42,6 +42,21 @@
     <!-- Linear Progress Indicator -->
     <div class="progress-track hidden" id="progressBar" role="progressbar" aria-label="Cargando datos">
       <div class="progress-indicator"></div>
+    </div>
+
+    <!-- Status Change Alert Banner -->
+    <div class="status-change-alert hidden" id="statusChangeAlert" role="alert" aria-live="assertive">
+      <svg class="status-alert-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="currentColor" d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+      </svg>
+      <div class="status-alert-body">
+        <div class="status-alert-title" id="statusChangeAlertTitle">Cambio de estatus detectado</div>
+        <ul class="status-alert-list" id="statusChangeAlertList"></ul>
+      </div>
+      <div class="status-alert-actions">
+        <button type="button" class="status-alert-view-btn" id="btnStatusAlertView">Ver</button>
+        <button type="button" class="status-alert-close-btn" id="btnStatusAlertClose" aria-label="Cerrar alerta">&times;</button>
+      </div>
     </div>
 
     <!-- Cascading Filters: Año | Mes above Prototipo | Cliente -->
@@ -218,8 +233,11 @@
         </div>
         <button
           type="button"
-          class="btn-stat"
+          class="btn-stat is-hidden-stat"
           id="btnStat"
+          aria-hidden="true"
+          tabindex="-1"
+          disabled
           aria-label="Ver estadísticas de componentes y motivos"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -281,11 +299,13 @@
 
         <div class="stat-section-card" id="statComponentsCard">
           <h3 class="stat-section-title">COMPONENTES MÁS DETENIDOS</h3>
+          <div class="stat-pie-wrap" id="statComponentsPie"></div>
           <div class="stat-rank-list" id="statComponentsList"></div>
         </div>
 
         <div class="stat-section-card" id="statReasonsCard">
           <h3 class="stat-section-title">MOTIVOS DE DETENCIÓN</h3>
+          <div class="stat-pie-wrap" id="statReasonsPie"></div>
           <div class="stat-rank-list" id="statReasonsList"></div>
         </div>
       </div>
@@ -314,6 +334,6 @@
     <source src="assets/musica_navidena.mp3" type="audio/mpeg" />
   </audio>
 
-  <script src="app.js?v=20261217-8"></script>
+  <script src="app.js?v=20261218-1"></script>
 </body>
 </html>

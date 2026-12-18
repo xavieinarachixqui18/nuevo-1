@@ -77,4 +77,11 @@
     <string name="stat_component_meta_no_reason_format">%1$d prototipos afectados</string>
     <string name="stat_reason_meta_format">%1$d prototipos • %2$s</string>
     <string name="stat_empty_year">No hay estadísticas de componentes ni motivos detenidos en este año.</string>
+    <string name="notif_channel_status_name">Cambios de estatus</string>
+    <string name="notif_channel_status_desc">Notifica cuando cambia el estatus de algún subensamble</string>
+    <string name="notif_status_single_title">Cambio de estatus: %1$s</string>
+    <string name="notif_status_multi_title">%1$d cambios de estatus en prototipos</string>
+    <string name="notif_status_single_body">%1$s: %2$s → %3$s</string>
+    <string name="notif_status_single_reason_body">%1$s: %2$s → %3$s\nMotivo: %4$s</string>
+    <string name="notif_status_more_format">y %1$d cambios más…</string>
 </resources>

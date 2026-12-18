@@ -247,6 +247,14 @@
                         android:textSize="13sp"
                         android:textStyle="bold" />
 
+                    <com.example.ui.PieChartView
+                        android:id="@+id/pieStatComponents"
+                        android:layout_width="188dp"
+                        android:layout_height="188dp"
+                        android:layout_gravity="center_horizontal"
+                        android:layout_marginTop="10dp"
+                        android:layout_marginBottom="4dp" />
+
                     <LinearLayout
                         android:id="@+id/layoutStatComponentsList"
                         android:layout_width="match_parent"
@@ -282,6 +290,14 @@
                         android:textColor="@color/dark_red_deep"
                         android:textSize="13sp"
                         android:textStyle="bold" />
+
+                    <com.example.ui.PieChartView
+                        android:id="@+id/pieStatReasons"
+                        android:layout_width="188dp"
+                        android:layout_height="188dp"
+                        android:layout_gravity="center_horizontal"
+                        android:layout_marginTop="10dp"
+                        android:layout_marginBottom="4dp" />
 
                     <LinearLayout
                         android:id="@+id/layoutStatReasonsList"

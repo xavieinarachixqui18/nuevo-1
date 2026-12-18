@@ -405,21 +405,60 @@ class MainActivityFilterUiTest {
         val btnStat = activity.findViewById<android.widget.Button>(R.id.btnStat)
         val statContainer = activity.findViewById<android.view.View>(R.id.layoutStatScreen)
         assertEquals("STAT", btnStat.text.toString())
+        assertEquals(android.view.View.GONE, btnStat.visibility)
+        assertEquals(0f, btnStat.alpha, 0.001f)
+        assertFalse(btnStat.isEnabled)
+        assertFalse(btnStat.isClickable)
         assertEquals(android.view.View.GONE, statContainer.visibility)
 
-        btnStat.performClick()
-        shadowOf(Looper.getMainLooper()).idle()
-
-        assertEquals(android.view.View.VISIBLE, statContainer.visibility)
+        val pieComponents = activity.findViewById<com.example.ui.PieChartView>(R.id.pieStatComponents)
+        val pieReasons = activity.findViewById<com.example.ui.PieChartView>(R.id.pieStatReasons)
+        assertEquals(3, pieComponents.getSlices().size)
+        assertEquals(3, pieReasons.getSlices().size)
+        assertEquals(3, pieComponents.getSlices().map { it.color }.distinct().size)
+        assertEquals(3, pieReasons.getSlices().map { it.color }.distinct().size)
         assertEquals("3", activity.findViewById<android.widget.TextView>(R.id.tvStatKpiDetainedValue).text.toString())
         assertEquals("3", activity.findViewById<android.widget.TextView>(R.id.tvStatKpiComponentsValue).text.toString())
         assertEquals("3", activity.findViewById<android.widget.TextView>(R.id.tvStatKpiReasonsValue).text.toString())
         assertEquals(3, activity.findViewById<android.widget.LinearLayout>(R.id.layoutStatComponentsList).childCount)
         assertEquals(3, activity.findViewById<android.widget.LinearLayout>(R.id.layoutStatReasonsList).childCount)
 
-        activity.findViewById<android.view.View>(R.id.btnStatBack).performClick()
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(android.view.View.GONE, statContainer.visibility)
-        assertEquals(android.view.View.VISIBLE, activity.findViewById<android.view.View>(R.id.detalleScreenContainer).visibility)
+        pieComponents.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(400, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(400, android.view.View.MeasureSpec.EXACTLY),
+        )
+        pieComponents.layout(0, 0, 400, 400)
+        val bitmap = android.graphics.Bitmap.createBitmap(400, 400, android.graphics.Bitmap.Config.ARGB_8888)
+        pieComponents.draw(android.graphics.Canvas(bitmap))
+    }
+
+    @Test
+    fun `status change posts Android push notification when permission is granted`() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        shadowOf(context).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+
+        val change = com.example.domain.StatusChangeEvent(
+            prototypeCode = "PR26-011DC",
+            componentName = "MANIFOLD",
+            year = 2026,
+            monthCode = "DC",
+            previousStatusLabel = "VALIDADO",
+            newStatusLabel = "DETENIDO",
+            newStatus = com.example.domain.ValidationStatus.DETENIDO,
+            detainReason = "Rebabas",
+        )
+
+        val posted = com.example.notifications.StatusNotificationHelper.showStatusChangesNotification(
+            context,
+            listOf(change),
+        )
+        assertTrue(posted)
+
+        val nm = context.getSystemService(android.app.NotificationManager::class.java)
+        val notifications = shadowOf(nm).allNotifications
+        assertEquals(1, notifications.size)
+        val extras = notifications.first().extras
+        assertEquals("Cambio de estatus: PR26-011DC", extras.getString(android.app.Notification.EXTRA_TITLE))
+        assertTrue(extras.getString(android.app.Notification.EXTRA_TEXT).orEmpty().contains("MANIFOLD: VALIDADO → DETENIDO"))
     }
 }

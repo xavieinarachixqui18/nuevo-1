@@ -57,6 +57,22 @@ const STAMP_LABELS = {
   INGENIERIA: "Ingeniería lo usará así, sin desviación",
 };
 
+const STAT_PIE_PALETTE = [
+  "#DC2626",
+  "#2563EB",
+  "#16A34A",
+  "#D97706",
+  "#7C3AED",
+  "#0891B2",
+  "#DB2777",
+  "#EA580C",
+  "#0D9488",
+  "#4F46E5",
+  "#65A30D",
+  "#9333EA",
+];
+const STAT_UNSPECIFIED_SLICE_COLOR = "#64748B";
+
 function parseStatus(rawStatus) {
   const rawUpper = String(rawStatus || "").trim().toUpperCase();
   if (!rawUpper) {
@@ -460,9 +476,17 @@ const dom = {
   statKpiReasons: document.getElementById("statKpiReasons"),
   statEmptyYear: document.getElementById("statEmptyYear"),
   statComponentsCard: document.getElementById("statComponentsCard"),
+  statComponentsPie: document.getElementById("statComponentsPie"),
   statComponentsList: document.getElementById("statComponentsList"),
   statReasonsCard: document.getElementById("statReasonsCard"),
+  statReasonsPie: document.getElementById("statReasonsPie"),
   statReasonsList: document.getElementById("statReasonsList"),
+
+  statusChangeAlert: document.getElementById("statusChangeAlert"),
+  statusChangeAlertTitle: document.getElementById("statusChangeAlertTitle"),
+  statusChangeAlertList: document.getElementById("statusChangeAlertList"),
+  btnStatusAlertView: document.getElementById("btnStatusAlertView"),
+  btnStatusAlertClose: document.getElementById("btnStatusAlertClose"),
 
   imageModal: document.getElementById("imageModal"),
   modalComponentName: document.getElementById("modalComponentName"),
@@ -1241,7 +1265,95 @@ function renderDetalleView() {
   }
 }
 
-function createStatRankRow({ rank, title, countText, metaText, barPercent, isReason, isUnspecified }) {
+function renderStatPieSvg(containerEl, slices, ariaLabel) {
+  if (!containerEl) return;
+  containerEl.innerHTML = "";
+  const valid = (slices || []).filter((s) => s.value > 0);
+  const total = valid.reduce((acc, s) => acc + s.value, 0);
+  if (total <= 0) return;
+
+  const svgNs = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNs, "svg");
+  svg.setAttribute("viewBox", "0 0 220 220");
+  svg.setAttribute("class", "stat-pie-svg");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", ariaLabel || "Gráfico de pastel");
+
+  const cx = 110;
+  const cy = 110;
+  const r = 96;
+
+  if (valid.length === 1) {
+    const circle = document.createElementNS(svgNs, "circle");
+    circle.setAttribute("cx", String(cx));
+    circle.setAttribute("cy", String(cy));
+    circle.setAttribute("r", String(r));
+    circle.setAttribute("fill", valid[0].color);
+    circle.setAttribute("stroke", "#FFFFFF");
+    circle.setAttribute("stroke-width", "2");
+    svg.appendChild(circle);
+
+    const text = document.createElementNS(svgNs, "text");
+    text.setAttribute("x", String(cx));
+    text.setAttribute("y", String(cy));
+    text.setAttribute("class", "stat-pie-label");
+    text.textContent = `${valid[0].percentage}%`;
+    svg.appendChild(text);
+
+    containerEl.appendChild(svg);
+    return;
+  }
+
+  let startDeg = -90;
+  valid.forEach((slice, idx) => {
+    const sweepDeg =
+      idx === valid.length - 1 ? 270 - startDeg : (slice.value / total) * 360;
+    const endDeg = startDeg + sweepDeg;
+
+    if (sweepDeg > 0.05) {
+      const startRad = (startDeg * Math.PI) / 180;
+      const endRad = (endDeg * Math.PI) / 180;
+      const x1 = cx + r * Math.cos(startRad);
+      const y1 = cy + r * Math.sin(startRad);
+      const x2 = cx + r * Math.cos(endRad);
+      const y2 = cy + r * Math.sin(endRad);
+      const largeArc = sweepDeg > 180 ? 1 : 0;
+
+      const path = document.createElementNS(svgNs, "path");
+      path.setAttribute(
+        "d",
+        `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`
+      );
+      path.setAttribute("fill", slice.color);
+      path.setAttribute("stroke", "#FFFFFF");
+      path.setAttribute("stroke-width", "2");
+      path.setAttribute("stroke-linejoin", "round");
+
+      const titleEl = document.createElementNS(svgNs, "title");
+      titleEl.textContent = `${slice.label}: ${slice.value} (${slice.percentage}%)`;
+      path.appendChild(titleEl);
+      svg.appendChild(path);
+
+      if (sweepDeg >= 28) {
+        const midRad = (((startDeg + endDeg) / 2) * Math.PI) / 180;
+        const lx = cx + r * 0.62 * Math.cos(midRad);
+        const ly = cy + r * 0.62 * Math.sin(midRad);
+        const label = document.createElementNS(svgNs, "text");
+        label.setAttribute("x", lx.toFixed(2));
+        label.setAttribute("y", ly.toFixed(2));
+        label.setAttribute("class", "stat-pie-label");
+        label.textContent = `${slice.percentage}%`;
+        svg.appendChild(label);
+      }
+    }
+
+    startDeg = endDeg;
+  });
+
+  containerEl.appendChild(svg);
+}
+
+function createStatRankRow({ rank, title, countText, metaText, barPercent, sliceColor, isUnspecified }) {
   const row = document.createElement("div");
   row.className = "stat-rank-row";
 
@@ -1252,6 +1364,11 @@ function createStatRankRow({ rank, title, countText, metaText, barPercent, isRea
   rankBadge.className = "stat-rank-badge";
   rankBadge.textContent = `#${rank}`;
 
+  const colorDot = document.createElement("span");
+  colorDot.className = "stat-color-dot";
+  colorDot.style.backgroundColor = sliceColor;
+  colorDot.setAttribute("aria-hidden", "true");
+
   const titleEl = document.createElement("div");
   titleEl.className = "stat-rank-title" + (isUnspecified ? " is-unspecified" : "");
   titleEl.textContent = title;
@@ -1261,16 +1378,16 @@ function createStatRankRow({ rank, title, countText, metaText, barPercent, isRea
   countBadge.textContent = countText;
 
   top.appendChild(rankBadge);
+  top.appendChild(colorDot);
   top.appendChild(titleEl);
   top.appendChild(countBadge);
 
   const track = document.createElement("div");
   track.className = "stat-bar-track";
   const fill = document.createElement("div");
-  fill.className =
-    "stat-bar-fill" +
-    (isUnspecified ? " is-unspecified" : isReason ? " is-reason" : "");
+  fill.className = "stat-bar-fill";
   fill.style.width = `${Math.max(6, Math.min(100, barPercent))}%`;
+  fill.style.backgroundColor = sliceColor;
   track.appendChild(fill);
 
   const metaEl = document.createElement("div");
@@ -1301,10 +1418,23 @@ function renderStatView() {
 
   dom.statComponentsList.innerHTML = "";
   dom.statReasonsList.innerHTML = "";
-  if (!hasStats) return;
+  if (!hasStats) {
+    renderStatPieSvg(dom.statComponentsPie, [], "");
+    renderStatPieSvg(dom.statReasonsPie, [], "");
+    return;
+  }
+
+  const componentSlices = stats.componentStats.map((comp, idx) => ({
+    label: comp.componentName,
+    value: comp.count,
+    percentage: comp.percentage,
+    color: STAT_PIE_PALETTE[idx % STAT_PIE_PALETTE.length],
+  }));
+  renderStatPieSvg(dom.statComponentsPie, componentSlices, "Gráfico de pastel de componentes detenidos");
 
   const maxCompCount = Math.max(1, ...stats.componentStats.map((c) => c.count));
   stats.componentStats.forEach((comp, idx) => {
+    const sliceColor = componentSlices[idx].color;
     const metaText = comp.topReason
       ? `${comp.prototypeCount} prototipos • Motivo principal: ${comp.topReason}`
       : `${comp.prototypeCount} prototipos afectados`;
@@ -1315,14 +1445,25 @@ function renderStatView() {
         countText: `${comp.count} (${comp.percentage}%)`,
         metaText,
         barPercent: (comp.count * 100) / maxCompCount,
-        isReason: false,
+        sliceColor,
         isUnspecified: false,
       })
     );
   });
 
+  const reasonSlices = stats.reasonStats.map((reason, idx) => ({
+    label: reason.reasonLabel,
+    value: reason.count,
+    percentage: reason.percentage,
+    color: reason.isUnspecified
+      ? STAT_UNSPECIFIED_SLICE_COLOR
+      : STAT_PIE_PALETTE[idx % STAT_PIE_PALETTE.length],
+  }));
+  renderStatPieSvg(dom.statReasonsPie, reasonSlices, "Gráfico de pastel de motivos de detención");
+
   const maxReasonCount = Math.max(1, ...stats.reasonStats.map((r) => r.count));
   stats.reasonStats.forEach((reason, idx) => {
+    const sliceColor = reasonSlices[idx].color;
     const metaText = `${reason.prototypeCount} prototipos • ${reason.componentsSummary}`;
     dom.statReasonsList.appendChild(
       createStatRankRow({
@@ -1331,7 +1472,7 @@ function renderStatView() {
         countText: `${reason.count} (${reason.percentage}%)`,
         metaText,
         barPercent: (reason.count * 100) / maxReasonCount,
-        isReason: true,
+        sliceColor,
         isUnspecified: reason.isUnspecified,
       })
     );
@@ -1578,6 +1719,7 @@ async function fetchData({ silent = false } = {}) {
     const previousItems =
       state.allItems.length > 0 ? state.allItems : loadCachedData()?.items || [];
     const stampedItems = applyStatusTimestamps(items, previousItems, queretaroNow.entryStamp);
+    const statusChanges = detectStatusChanges(previousItems, stampedItems);
     const updatedTime = queretaroNow.headerStamp;
     state.lastFetchAt = Date.now();
 
@@ -1591,6 +1733,11 @@ async function fetchData({ silent = false } = {}) {
     } else {
       applyLoadedItems(stampedItems, updatedTime, saved);
       render();
+    }
+
+    if (statusChanges.length > 0) {
+      showStatusChangeAlert(statusChanges);
+      notifyWebBrowserIfAllowed(statusChanges);
     }
   } catch (err) {
     if (!silent) {
@@ -1609,6 +1756,136 @@ async function fetchData({ silent = false } = {}) {
     if (state.isLoading) {
       state.isLoading = false;
       render();
+    }
+  }
+}
+
+function effectiveStatusDisplay(item) {
+  if (item?.stampType === "MANUFACTURA") return "MANUFACTURA";
+  if (item?.stampType === "INGENIERIA") return "INGENIERIA";
+  return item?.statusLabel || "";
+}
+
+function detectStatusChanges(previousItems, newItems) {
+  if (!Array.isArray(previousItems) || previousItems.length === 0 || !Array.isArray(newItems)) {
+    return [];
+  }
+  const previousByKey = new Map();
+  for (const { key, item } of keyItemsWithOccurrence(previousItems)) {
+    previousByKey.set(key, item);
+  }
+  const changes = [];
+  for (const { key, item } of keyItemsWithOccurrence(newItems)) {
+    const prev = previousByKey.get(key);
+    if (!prev) continue;
+    const prevStamp = prev.stampType || "NONE";
+    const nextStamp = item.stampType || "NONE";
+    if (
+      prev.status !== item.status ||
+      prev.statusLabel !== item.statusLabel ||
+      prevStamp !== nextStamp
+    ) {
+      changes.push({
+        prototypeCode: item.prototypeCode,
+        componentName: item.componentName,
+        year: item.year,
+        month: item.month,
+        previousLabel: effectiveStatusDisplay(prev),
+        newLabel: effectiveStatusDisplay(item),
+        detainReason: String(item.detainReason || "").trim(),
+      });
+    }
+  }
+  return changes;
+}
+
+let latestAlertTarget = null;
+
+function showStatusChangeAlert(changes) {
+  if (!changes || changes.length === 0 || !dom.statusChangeAlert) return;
+  latestAlertTarget = changes[0];
+  dom.statusChangeAlertTitle.textContent =
+    changes.length === 1
+      ? `Cambio de estatus: ${changes[0].prototypeCode}`
+      : `${changes.length} cambios de estatus detectados`;
+
+  dom.statusChangeAlertList.innerHTML = "";
+  changes.slice(0, 4).forEach((ch) => {
+    const li = document.createElement("li");
+    const baseText = `${ch.prototypeCode} • ${ch.componentName}: ${ch.previousLabel} → ${ch.newLabel}`;
+    li.textContent = ch.detainReason ? `${baseText} (${ch.detainReason})` : baseText;
+    dom.statusChangeAlertList.appendChild(li);
+  });
+  if (changes.length > 4) {
+    const extraLi = document.createElement("li");
+    extraLi.textContent = `y ${changes.length - 4} cambios más…`;
+    dom.statusChangeAlertList.appendChild(extraLi);
+  }
+  dom.statusChangeAlert.classList.remove("hidden");
+  showToast(
+    changes.length === 1
+      ? `${changes[0].prototypeCode} • ${changes[0].componentName}: ${changes[0].previousLabel} → ${changes[0].newLabel}`
+      : `${changes.length} cambios de estatus detectados`
+  );
+}
+
+function closeStatusChangeAlert() {
+  if (dom.statusChangeAlert) {
+    dom.statusChangeAlert.classList.add("hidden");
+  }
+}
+
+function requestWebNotificationPermissionOnce() {
+  if (typeof Notification === "undefined") return;
+  if (Notification.permission === "default") {
+    try {
+      Notification.requestPermission().catch(() => {});
+    } catch {
+      // Ignorar en navegadores sin soporte de promesa
+    }
+  }
+}
+
+function notifyWebBrowserIfAllowed(changes) {
+  if (!changes || changes.length === 0 || typeof Notification === "undefined") return;
+  if (Notification.permission !== "granted") return;
+
+  const first = changes[0];
+  const title =
+    changes.length === 1
+      ? `Cambio de estatus: ${first.prototypeCode}`
+      : `${changes.length} cambios de estatus en prototipos`;
+  const body =
+    changes.length === 1
+      ? `${first.componentName}: ${first.previousLabel} → ${first.newLabel}`
+      : changes
+          .slice(0, 3)
+          .map((ch) => `${ch.prototypeCode} • ${ch.componentName}: ${ch.previousLabel} → ${ch.newLabel}`)
+          .join("\n");
+
+  const options = {
+    body,
+    icon: "assets/favicon.jpg",
+    badge: "assets/favicon.jpg",
+    tag: "status-prototipos-change",
+    renotify: true,
+  };
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.ready
+      .then((reg) => reg.showNotification(title, options))
+      .catch(() => {
+        try {
+          new Notification(title, options);
+        } catch {
+          // Ignorar
+        }
+      });
+  } else {
+    try {
+      new Notification(title, options);
+    } catch {
+      // Ignorar
     }
   }
 }
@@ -2227,12 +2504,34 @@ function init() {
     }
   });
 
-  dom.btnRefresh.addEventListener("click", () => fetchData({ silent: false }));
+  dom.btnRefresh.addEventListener("click", () => {
+    requestWebNotificationPermissionOnce();
+    fetchData({ silent: false });
+  });
   dom.btnRetry.addEventListener("click", () => fetchData({ silent: false }));
   dom.btnDetalle.addEventListener("click", openDetalleView);
   dom.btnDetalleBack.addEventListener("click", () => closeDetalleView());
   dom.btnStat.addEventListener("click", openStatView);
   dom.btnStatBack.addEventListener("click", () => closeStatView());
+
+  if (dom.btnStatusAlertClose) {
+    dom.btnStatusAlertClose.addEventListener("click", closeStatusChangeAlert);
+  }
+  if (dom.btnStatusAlertView) {
+    dom.btnStatusAlertView.addEventListener("click", () => {
+      if (latestAlertTarget) {
+        state.hasRestoredSavedSelection = true;
+        state.selectedYear = latestAlertTarget.year;
+        state.selectedMonth = latestAlertTarget.month;
+        state.selectedPrototype = latestAlertTarget.prototypeCode;
+        persistCurrentSelection();
+        render();
+        if (state.isStatOpen) closeStatView();
+        if (state.isDetalleOpen) closeDetalleView();
+      }
+      closeStatusChangeAlert();
+    });
+  }
 
   dom.btnMusicToggle.addEventListener("click", () => {
     state.musicEnabled = !state.musicEnabled;

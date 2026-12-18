@@ -17,7 +17,7 @@
             android:id="@+id/tvStatRankBadge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
+            android:layout_marginEnd="6dp"
             android:minWidth="26dp"
             android:gravity="center"
             android:paddingStart="6dp"
@@ -28,6 +28,13 @@
             android:textSize="11sp"
             android:textStyle="bold"
             tools:text="#1" />
+
+        <View
+            android:id="@+id/viewStatColorDot"
+            android:layout_width="10dp"
+            android:layout_height="10dp"
+            android:layout_marginEnd="6dp"
+            android:importantForAccessibility="no" />
 
         <TextView
             android:id="@+id/tvStatRowTitle"

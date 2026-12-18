@@ -22,6 +22,7 @@ import com.example.ui.MainViewModel
 import com.example.ui.UpdateFeedback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -715,6 +716,50 @@ class PrototypeParserAndViewModelTest {
         assertEquals(0f, com.example.ui.SubassemblyAdapter.evaluateStampInkFraction(0f), 0.001f)
         assertEquals(1f, com.example.ui.SubassemblyAdapter.evaluateStampInkFraction(0.25f), 0.001f)
         assertEquals(0f, com.example.ui.SubassemblyAdapter.evaluateStampInkFraction(0.50f), 0.001f)
+    }
+
+    @Test
+    fun `detectStatusChanges and ViewModel refresh emit events only when a status actually changes`() = runTest {
+        var serverItems = listOf(
+            SubassemblyDto("MANIFOLD", "PR26-011DC", "VALIDADO", "https://example.com/1.jpg", "JCI"),
+            SubassemblyDto("TUBO", "PR26-011DC", "NO REVISADO", "https://example.com/2.jpg", "JCI"),
+        )
+        val fakeService = object : PrototypeApiService {
+            override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = serverItems
+        }
+        val viewModel = MainViewModel(
+            repository = SubassemblyRepository(fakeService, testDispatcher),
+            filterPreferences = InMemoryFilterPreferences(),
+        )
+        val collected = mutableListOf<List<com.example.domain.StatusChangeEvent>>()
+        val job = backgroundScope.launch(kotlinx.coroutines.test.UnconfinedTestDispatcher(testDispatcher.scheduler)) {
+            viewModel.statusChangeEvents.collect { collected.add(it) }
+        }
+        advanceUntilIdle()
+        assertTrue(collected.isEmpty())
+
+        // Refresh sin cambios -> no emite evento
+        viewModel.refresh(silent = true)
+        advanceUntilIdle()
+        assertTrue(collected.isEmpty())
+
+        // Cambia TUBO a DETENIDO y MANIFOLD a MANUFACTURA -> emite 2 cambios
+        serverItems = listOf(
+            SubassemblyDto("MANIFOLD", "PR26-011DC", "MANUFACTURA", "https://example.com/1.jpg", "JCI"),
+            SubassemblyDto("TUBO", "PR26-011DC", "DETENIDO", "https://example.com/2.jpg", "JCI", motivo = "Rebabas"),
+        )
+        viewModel.refresh(silent = true)
+        advanceUntilIdle()
+
+        assertEquals(1, collected.size)
+        val events = collected.single()
+        assertEquals(2, events.size)
+        assertEquals("VALIDADO", events[0].previousStatusLabel)
+        assertEquals("MANUFACTURA", events[0].newStatusLabel)
+        assertEquals("NO REVISADO", events[1].previousStatusLabel)
+        assertEquals("DETENIDO", events[1].newStatusLabel)
+        assertEquals("Rebabas", events[1].detainReason)
+        job.cancel()
     }
 }
 

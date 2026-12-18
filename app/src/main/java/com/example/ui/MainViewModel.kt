@@ -18,11 +18,15 @@ import com.example.domain.DetainedYearStats
 import com.example.domain.MonthInfo
 import com.example.domain.MonthlyDetainedSummary
 import com.example.domain.PrototypeParser
+import com.example.domain.StatusChangeEvent
 import com.example.domain.StatusHistoryEntry
 import com.example.domain.SubassemblyItem
 import com.example.domain.ValidationStatus
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -69,8 +73,13 @@ class MainViewModel(
     private val _uiState = MutableStateFlow(MainUiState(isLoading = true))
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
 
+    private val _statusChangeEvents = MutableSharedFlow<List<StatusChangeEvent>>(extraBufferCapacity = 8)
+    val statusChangeEvents: SharedFlow<List<StatusChangeEvent>> = _statusChangeEvents.asSharedFlow()
+
     private var allItems: List<SubassemblyItem> = emptyList()
     private var hasRestoredSavedSelection: Boolean = false
+    private var isFetchingFromServer: Boolean = false
+    private var pendingDeepLink: Triple<Int, String, String>? = null
 
     init {
         loadInitialData()
@@ -130,124 +139,79 @@ class MainViewModel(
         }
     }
 
-    fun refresh() {
+    fun refresh(silent: Boolean = false) {
+        if (isFetchingFromServer) return
         viewModelScope.launch {
             val savedSelection = if (!hasRestoredSavedSelection && _uiState.value.selectedYear == null) {
                 runCatching { filterPreferences.loadSelection() }.getOrNull()
             } else {
                 null
             }
-            fetchFromServer(savedSelection)
+            fetchFromServer(savedSelection, silent = silent)
         }
     }
 
-    private suspend fun fetchFromServer(savedSelection: SavedFilterSelection?) {
-        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+    private suspend fun fetchFromServer(
+        savedSelection: SavedFilterSelection?,
+        silent: Boolean = false,
+    ) {
+        if (isFetchingFromServer) return
+        isFetchingFromServer = true
+        if (!silent) {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        }
 
-        repository.getSubassemblies()
-            .onSuccess { rawItems ->
-                val now = resolveCurrentQueretaroTime()
-                val previousItems = allItems.ifEmpty {
-                    runCatching { filterPreferences.loadCachedSubassemblies()?.items }.getOrNull().orEmpty()
-                }
-                val stampedItems = applyStatusTimestamps(
-                    newItems = rawItems,
-                    previousItems = previousItems,
-                    queretaroEntryStamp = now.entryStamp,
-                )
-                val updatedTime = now.headerStamp
-                runCatching {
-                    filterPreferences.saveCachedSubassemblies(
-                        CachedSubassembliesSnapshot(
-                            items = stampedItems,
-                            lastUpdatedTime = updatedTime,
-                        ),
+        try {
+            repository.getSubassemblies()
+                .onSuccess { rawItems ->
+                    val now = resolveCurrentQueretaroTime()
+                    val previousItems = allItems.ifEmpty {
+                        runCatching { filterPreferences.loadCachedSubassemblies()?.items }.getOrNull().orEmpty()
+                    }
+                    val stampedItems = PrototypeParser.applyStatusTimestamps(
+                        newItems = rawItems,
+                        previousItems = previousItems,
+                        queretaroEntryStamp = now.entryStamp,
                     )
-                }
-                applyLoadedItems(
-                    items = stampedItems,
-                    updatedTime = updatedTime,
-                    savedSelection = savedSelection,
-                )
-            }
-            .onFailure { throwable ->
-                val detail = throwable.localizedMessage ?: "Error de red inesperado"
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        errorMessage = detail,
-                        isMusicEnabled = savedSelection?.musicEnabled ?: it.isMusicEnabled,
+                    val changes = PrototypeParser.detectStatusChanges(previousItems, stampedItems)
+                    val updatedTime = now.headerStamp
+                    runCatching {
+                        filterPreferences.saveCachedSubassemblies(
+                            CachedSubassembliesSnapshot(
+                                items = stampedItems,
+                                lastUpdatedTime = updatedTime,
+                            ),
+                        )
+                    }
+                    applyLoadedItems(
+                        items = stampedItems,
+                        updatedTime = updatedTime,
+                        savedSelection = savedSelection,
                     )
+                    if (changes.isNotEmpty()) {
+                        _statusChangeEvents.tryEmit(changes)
+                    }
                 }
-            }
+                .onFailure { throwable ->
+                    if (!silent) {
+                        val detail = throwable.localizedMessage ?: "Error de red inesperado"
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                errorMessage = detail,
+                                isMusicEnabled = savedSelection?.musicEnabled ?: it.isMusicEnabled,
+                            )
+                        }
+                    }
+                }
+        } finally {
+            isFetchingFromServer = false
+        }
     }
 
     private suspend fun resolveCurrentQueretaroTime() =
         runCatching { timeProvider.getCurrentTime() }.getOrNull()
             ?: SystemQueretaroTimeProvider().getCurrentTime()
-
-    private fun applyStatusTimestamps(
-        newItems: List<SubassemblyItem>,
-        previousItems: List<SubassemblyItem>,
-        queretaroEntryStamp: String,
-    ): List<SubassemblyItem> {
-        val previousByKey = keyItemsWithOccurrence(previousItems).toMap()
-        return keyItemsWithOccurrence(newItems).map { (key, item) ->
-            if (item.statusHistory.isNotEmpty()) {
-                val resolvedDate = item.entryDate.ifBlank { item.statusHistory.first().date }
-                return@map item.copy(
-                    entryDate = resolvedDate,
-                    statusHistory = item.statusHistory,
-                )
-            }
-            val previous = previousByKey[key]
-            val previousHistory = previous?.statusHistory.orEmpty().ifEmpty {
-                if (previous != null && previous.entryDate.isNotBlank()) {
-                    listOf(
-                        StatusHistoryEntry(
-                            status = previous.status,
-                            statusLabel = previous.statusLabel,
-                            date = previous.entryDate,
-                        ),
-                    )
-                } else {
-                    emptyList()
-                }
-            }
-            if (
-                previous != null &&
-                previous.status == item.status &&
-                previous.statusLabel == item.statusLabel &&
-                previous.entryDate.isNotBlank()
-            ) {
-                item.copy(
-                    entryDate = previous.entryDate,
-                    statusHistory = previousHistory,
-                )
-            } else {
-                val resolvedDate = item.entryDate.ifBlank { queretaroEntryStamp }
-                val newEntry = StatusHistoryEntry(
-                    status = item.status,
-                    statusLabel = item.statusLabel,
-                    date = resolvedDate,
-                )
-                item.copy(
-                    entryDate = resolvedDate,
-                    statusHistory = listOf(newEntry) + previousHistory,
-                )
-            }
-        }
-    }
-
-    private fun keyItemsWithOccurrence(items: List<SubassemblyItem>): List<Pair<String, SubassemblyItem>> {
-        val counts = mutableMapOf<String, Int>()
-        return items.map { item ->
-            val baseKey = "${item.prototypeCode.trim().uppercase()}|${item.componentName.trim().uppercase()}"
-            val occurrence = counts.getOrDefault(baseKey, 0)
-            counts[baseKey] = occurrence + 1
-            "$baseKey|$occurrence" to item
-        }
-    }
 
     private fun applyLoadedItems(
         items: List<SubassemblyItem>,
@@ -325,6 +289,26 @@ class MainViewModel(
                 detainedYearStats = yearStats,
             )
         }
+
+        pendingDeepLink?.let { (year, monthCode, prototypeCode) ->
+            pendingDeepLink = null
+            selectPrototypeByCodes(year, monthCode, prototypeCode)
+        }
+    }
+
+    fun selectPrototypeByCodes(
+        year: Int,
+        monthCode: String,
+        prototypeCode: String,
+    ) {
+        if (allItems.isEmpty()) {
+            pendingDeepLink = Triple(year, monthCode, prototypeCode)
+            return
+        }
+        val month = monthsForYear(year).firstOrNull { it.code.equals(monthCode, ignoreCase = true) } ?: return
+        val prototypes = prototypesFor(year, month)
+        val matchedProto = prototypes.firstOrNull { it.equals(prototypeCode, ignoreCase = true) } ?: return
+        selectPrototypeFromDetail(year, month, matchedProto)
     }
 
     fun toggleMusic() {

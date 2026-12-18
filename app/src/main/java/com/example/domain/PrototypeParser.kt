@@ -101,6 +101,17 @@ data class DetainedYearStats(
     val reasonStats: List<DetainedReasonStat> = emptyList(),
 )
 
+data class StatusChangeEvent(
+    val prototypeCode: String,
+    val componentName: String,
+    val year: Int,
+    val monthCode: String,
+    val previousStatusLabel: String,
+    val newStatusLabel: String,
+    val newStatus: ValidationStatus,
+    val detainReason: String = "",
+)
+
 object PrototypeParser {
 
     private val monthMap: Map<String, MonthInfo> = mapOf(
@@ -361,6 +372,102 @@ object PrototypeParser {
             componentStats = componentStats,
             reasonStats = reasonStats,
         )
+    }
+
+    fun effectiveStatusDisplay(item: SubassemblyItem): String {
+        return when (item.statusStampType) {
+            StatusStampType.MANUFACTURA -> "MANUFACTURA"
+            StatusStampType.INGENIERIA -> "INGENIERIA"
+            StatusStampType.NONE -> item.statusLabel
+        }
+    }
+
+    fun keyItemsWithOccurrence(items: List<SubassemblyItem>): List<Pair<String, SubassemblyItem>> {
+        val counts = mutableMapOf<String, Int>()
+        return items.map { item ->
+            val baseKey = "${item.prototypeCode.trim().uppercase()}|${item.componentName.trim().uppercase()}"
+            val occurrence = counts.getOrDefault(baseKey, 0)
+            counts[baseKey] = occurrence + 1
+            "$baseKey|$occurrence" to item
+        }
+    }
+
+    fun detectStatusChanges(
+        previousItems: List<SubassemblyItem>,
+        newItems: List<SubassemblyItem>,
+    ): List<StatusChangeEvent> {
+        if (previousItems.isEmpty() || newItems.isEmpty()) return emptyList()
+        val previousByKey = keyItemsWithOccurrence(previousItems).toMap()
+        return keyItemsWithOccurrence(newItems).mapNotNull { (key, item) ->
+            val previous = previousByKey[key] ?: return@mapNotNull null
+            val statusChanged = previous.status != item.status ||
+                previous.statusLabel != item.statusLabel ||
+                previous.statusStampType != item.statusStampType
+            if (!statusChanged) return@mapNotNull null
+            StatusChangeEvent(
+                prototypeCode = item.prototypeCode,
+                componentName = item.componentName,
+                year = item.year,
+                monthCode = item.month.code,
+                previousStatusLabel = effectiveStatusDisplay(previous),
+                newStatusLabel = effectiveStatusDisplay(item),
+                newStatus = item.status,
+                detainReason = item.detainReason.trim(),
+            )
+        }
+    }
+
+    fun applyStatusTimestamps(
+        newItems: List<SubassemblyItem>,
+        previousItems: List<SubassemblyItem>,
+        queretaroEntryStamp: String,
+    ): List<SubassemblyItem> {
+        val previousByKey = keyItemsWithOccurrence(previousItems).toMap()
+        return keyItemsWithOccurrence(newItems).map { (key, item) ->
+            if (item.statusHistory.isNotEmpty()) {
+                val resolvedDate = item.entryDate.ifBlank { item.statusHistory.first().date }
+                return@map item.copy(
+                    entryDate = resolvedDate,
+                    statusHistory = item.statusHistory,
+                )
+            }
+            val previous = previousByKey[key]
+            val previousHistory = previous?.statusHistory.orEmpty().ifEmpty {
+                if (previous != null && previous.entryDate.isNotBlank()) {
+                    listOf(
+                        StatusHistoryEntry(
+                            status = previous.status,
+                            statusLabel = previous.statusLabel,
+                            date = previous.entryDate,
+                        ),
+                    )
+                } else {
+                    emptyList()
+                }
+            }
+            if (
+                previous != null &&
+                previous.status == item.status &&
+                previous.statusLabel == item.statusLabel &&
+                previous.entryDate.isNotBlank()
+            ) {
+                item.copy(
+                    entryDate = previous.entryDate,
+                    statusHistory = previousHistory,
+                )
+            } else {
+                val resolvedDate = item.entryDate.ifBlank { queretaroEntryStamp }
+                val newEntry = StatusHistoryEntry(
+                    status = item.status,
+                    statusLabel = item.statusLabel,
+                    date = resolvedDate,
+                )
+                item.copy(
+                    entryDate = resolvedDate,
+                    statusHistory = listOf(newEntry) + previousHistory,
+                )
+            }
+        }
     }
 
     private fun extractPrototypeSequence(code: String): Int {
