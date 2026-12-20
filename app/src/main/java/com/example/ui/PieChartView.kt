@@ -53,7 +53,7 @@ class PieChartView @JvmOverloads constructor(
 
     private val emptyTrackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.parseColor("#EFE4E4")
+        color = Color.parseColor("#E4E7EC")
     }
 
     private val labelTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

@@ -365,7 +365,7 @@ class MainActivityFilterUiTest {
         val ingDateTrigger = ingHolder.itemView.findViewById<android.view.View>(R.id.layoutEntryDateTrigger)
 
         assertEquals(android.view.View.VISIBLE, mfgStamp.visibility)
-        assertEquals("Manufactura lo usará así, sin desviación", mfgStamp.text.toString())
+        assertEquals("USE AS IS MFG", mfgStamp.text.toString())
         assertTrue(mfgStamp.alpha < 0.8f)
         assertEquals(expectedRedInk, mfgStamp.currentTextColor)
         assertTrue(
@@ -378,7 +378,7 @@ class MainActivityFilterUiTest {
         )
 
         assertEquals(android.view.View.VISIBLE, ingStamp.visibility)
-        assertEquals("Ingeniería lo usará así, sin desviación", ingStamp.text.toString())
+        assertEquals("USE AS IS ING", ingStamp.text.toString())
         assertEquals(expectedRedInk, ingStamp.currentTextColor)
         assertTrue(
             "Expected Ingenieria stamp (${ingStamp.left}..${ingStamp.right}) within slot (${ingImage.right}..${ingDateTrigger.left})",
@@ -399,8 +399,8 @@ class MainActivityFilterUiTest {
         assertTrue(detainedText.contains("VALVULA"))
         assertTrue(detainedText.contains("BRIDA"))
         assertTrue(protoCard.contentDescription.toString().contains("DETENIDO"))
-        assertTrue(!protoCard.contentDescription.toString().contains("Manufactura lo usará así"))
-        assertTrue(!protoCard.contentDescription.toString().contains("Ingeniería lo usará así"))
+        assertTrue(!protoCard.contentDescription.toString().contains("USE AS IS MFG"))
+        assertTrue(!protoCard.contentDescription.toString().contains("USE AS IS ING"))
 
         val btnStat = activity.findViewById<android.widget.Button>(R.id.btnStat)
         val statContainer = activity.findViewById<android.view.View>(R.id.layoutStatScreen)

@@ -61,8 +61,8 @@
     <string name="detail_no_reason">Sin motivo especificado</string>
     <string name="detail_total_format">%1$d prototipos • %2$d subensambles detenidos</string>
     <string name="cd_back">Volver a la pantalla principal</string>
-    <string name="status_stamp_manufactura">Manufactura lo usará así, sin desviación</string>
-    <string name="status_stamp_ingenieria">Ingeniería lo usará así, sin desviación</string>
+    <string name="status_stamp_manufactura">USE AS IS MFG</string>
+    <string name="status_stamp_ingenieria">USE AS IS ING</string>
     <string name="action_stat">STAT</string>
     <string name="cd_open_stat">Ver estadísticas de componentes y motivos</string>
     <string name="cd_stat_back">Volver al resumen de detenidos</string>

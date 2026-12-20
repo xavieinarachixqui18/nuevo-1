@@ -116,20 +116,20 @@ class MainActivity : AppCompatActivity() {
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ -> }
 
     private val statPiePalette = intArrayOf(
-        Color.parseColor("#DC2626"),
-        Color.parseColor("#2563EB"),
-        Color.parseColor("#16A34A"),
-        Color.parseColor("#D97706"),
-        Color.parseColor("#7C3AED"),
-        Color.parseColor("#0891B2"),
-        Color.parseColor("#DB2777"),
-        Color.parseColor("#EA580C"),
-        Color.parseColor("#0D9488"),
-        Color.parseColor("#4F46E5"),
-        Color.parseColor("#65A30D"),
-        Color.parseColor("#9333EA"),
+        Color.parseColor("#8C2D2D"),
+        Color.parseColor("#2A5B8C"),
+        Color.parseColor("#2D6E52"),
+        Color.parseColor("#B07219"),
+        Color.parseColor("#5F4B7A"),
+        Color.parseColor("#2A7480"),
+        Color.parseColor("#A84A2F"),
+        Color.parseColor("#3B4D6B"),
+        Color.parseColor("#4A7C59"),
+        Color.parseColor("#7A3E4F"),
+        Color.parseColor("#6E6A3A"),
+        Color.parseColor("#5C5470"),
     )
-    private val statUnspecifiedSliceColor = Color.parseColor("#64748B")
+    private val statUnspecifiedSliceColor = Color.parseColor("#64707D")
 
     companion object {
         @VisibleForTesting

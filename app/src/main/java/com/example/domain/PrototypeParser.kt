@@ -169,7 +169,9 @@ object PrototypeParser {
             "DETENIDO",
             "DETENIDO DIMENSIONES",
             "MANUFACTURA",
-            "INGENIERIA" -> ValidationStatus.DETENIDO to "DETENIDO"
+            "USE AS IS MFG",
+            "INGENIERIA",
+            "USE AS IS ING" -> ValidationStatus.DETENIDO to "DETENIDO"
             else -> ValidationStatus.OTRO to rawUpper
         }
     }
@@ -178,8 +180,8 @@ object PrototypeParser {
         val rawUpper = rawStatus?.trim()?.uppercase().orEmpty()
         if (rawUpper.isEmpty()) return StatusStampType.NONE
         return when (normalizeStatusToken(rawUpper)) {
-            "MANUFACTURA" -> StatusStampType.MANUFACTURA
-            "INGENIERIA" -> StatusStampType.INGENIERIA
+            "MANUFACTURA", "USE AS IS MFG" -> StatusStampType.MANUFACTURA
+            "INGENIERIA", "USE AS IS ING" -> StatusStampType.INGENIERIA
             else -> StatusStampType.NONE
         }
     }
@@ -376,8 +378,8 @@ object PrototypeParser {
 
     fun effectiveStatusDisplay(item: SubassemblyItem): String {
         return when (item.statusStampType) {
-            StatusStampType.MANUFACTURA -> "MANUFACTURA"
-            StatusStampType.INGENIERIA -> "INGENIERIA"
+            StatusStampType.MANUFACTURA -> "USE AS IS MFG"
+            StatusStampType.INGENIERIA -> "USE AS IS ING"
             StatusStampType.NONE -> item.statusLabel
         }
     }

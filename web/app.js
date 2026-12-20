@@ -31,9 +31,9 @@ const PLACEHOLDER_SVG =
   "data:image/svg+xml;charset=UTF-8," +
   encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
-      <rect width="120" height="120" rx="12" fill="#FAF5F5"/>
-      <path d="M36 78l16-20 12 14 10-12 14 18H36z" fill="#D6C4C4"/>
-      <circle cx="46" cy="44" r="7" fill="#D6C4C4"/>
+      <rect width="120" height="120" rx="12" fill="#F5F6F8"/>
+      <path d="M36 78l16-20 12 14 10-12 14 18H36z" fill="#C3C9D1"/>
+      <circle cx="46" cy="44" r="7" fill="#C3C9D1"/>
     </svg>`
   );
 
@@ -53,25 +53,25 @@ function parsePrototypeCode(rawCode) {
 }
 
 const STAMP_LABELS = {
-  MANUFACTURA: "Manufactura lo usará así, sin desviación",
-  INGENIERIA: "Ingeniería lo usará así, sin desviación",
+  MANUFACTURA: "USE AS IS MFG",
+  INGENIERIA: "USE AS IS ING",
 };
 
 const STAT_PIE_PALETTE = [
-  "#DC2626",
-  "#2563EB",
-  "#16A34A",
-  "#D97706",
-  "#7C3AED",
-  "#0891B2",
-  "#DB2777",
-  "#EA580C",
-  "#0D9488",
-  "#4F46E5",
-  "#65A30D",
-  "#9333EA",
+  "#8C2D2D",
+  "#2A5B8C",
+  "#2D6E52",
+  "#B07219",
+  "#5F4B7A",
+  "#2A7480",
+  "#A84A2F",
+  "#3B4D6B",
+  "#4A7C59",
+  "#7A3E4F",
+  "#6E6A3A",
+  "#5C5470",
 ];
-const STAT_UNSPECIFIED_SLICE_COLOR = "#64748B";
+const STAT_UNSPECIFIED_SLICE_COLOR = "#64707D";
 
 function parseStatus(rawStatus) {
   const rawUpper = String(rawStatus || "").trim().toUpperCase();
@@ -93,10 +93,10 @@ function parseStatus(rawStatus) {
   if (normalized === "DETENIDO" || normalized === "DETENIDO DIMENSIONES") {
     return { status: "DETENIDO", label: "DETENIDO", stampType: "NONE" };
   }
-  if (normalized === "MANUFACTURA") {
+  if (normalized === "MANUFACTURA" || normalized === "USE AS IS MFG") {
     return { status: "DETENIDO", label: "DETENIDO", stampType: "MANUFACTURA" };
   }
-  if (normalized === "INGENIERIA") {
+  if (normalized === "INGENIERIA" || normalized === "USE AS IS ING") {
     return { status: "DETENIDO", label: "DETENIDO", stampType: "INGENIERIA" };
   }
   return { status: "OTRO", label: rawUpper, stampType: "NONE" };
@@ -1761,8 +1761,8 @@ async function fetchData({ silent = false } = {}) {
 }
 
 function effectiveStatusDisplay(item) {
-  if (item?.stampType === "MANUFACTURA") return "MANUFACTURA";
-  if (item?.stampType === "INGENIERIA") return "INGENIERIA";
+  if (item?.stampType === "MANUFACTURA") return "USE AS IS MFG";
+  if (item?.stampType === "INGENIERIA") return "USE AS IS ING";
   return item?.statusLabel || "";
 }
 

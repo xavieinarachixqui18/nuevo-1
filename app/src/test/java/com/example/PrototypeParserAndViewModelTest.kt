@@ -95,13 +95,23 @@ class PrototypeParserAndViewModelTest {
             PrototypeParser.parseStatus("ingeniería"),
         )
         assertEquals(
+            ValidationStatus.DETENIDO to "DETENIDO",
+            PrototypeParser.parseStatus("USE AS IS MFG"),
+        )
+        assertEquals(
+            ValidationStatus.DETENIDO to "DETENIDO",
+            PrototypeParser.parseStatus("use as is ing"),
+        )
+        assertEquals(
             ValidationStatus.OTRO to "ACTUALIZACIÓN INGENIERÍA",
             PrototypeParser.parseStatus("ACTUALIZACIÓN INGENIERÍA"),
         )
 
         assertEquals(StatusStampType.MANUFACTURA, PrototypeParser.parseStatusStamp("manufactura"))
+        assertEquals(StatusStampType.MANUFACTURA, PrototypeParser.parseStatusStamp("USE AS IS MFG"))
         assertEquals(StatusStampType.INGENIERIA, PrototypeParser.parseStatusStamp("INGENIERÍA"))
         assertEquals(StatusStampType.INGENIERIA, PrototypeParser.parseStatusStamp("ingenieria"))
+        assertEquals(StatusStampType.INGENIERIA, PrototypeParser.parseStatusStamp("use as is ing"))
         assertEquals(StatusStampType.NONE, PrototypeParser.parseStatusStamp("DETENIDO"))
         assertEquals(StatusStampType.NONE, PrototypeParser.parseStatusStamp("VALIDADO"))
     }
@@ -758,7 +768,7 @@ class PrototypeParserAndViewModelTest {
         val events = collected.single()
         assertEquals(2, events.size)
         assertEquals("VALIDADO", events[0].previousStatusLabel)
-        assertEquals("MANUFACTURA", events[0].newStatusLabel)
+        assertEquals("USE AS IS MFG", events[0].newStatusLabel)
         assertEquals("NO REVISADO", events[1].previousStatusLabel)
         assertEquals("DETENIDO", events[1].newStatusLabel)
         assertEquals("Rebabas", events[1].detainReason)
