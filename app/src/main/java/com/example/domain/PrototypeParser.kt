@@ -237,7 +237,11 @@ object PrototypeParser {
         year: Int?,
     ): List<MonthlyDetainedSummary> {
         if (year == null) return emptyList()
-        val yearItems = items.filter { it.year == year && it.status == ValidationStatus.DETENIDO }
+        val yearItems = items.filter {
+            it.year == year &&
+                it.status == ValidationStatus.DETENIDO &&
+                it.statusStampType == StatusStampType.NONE
+        }
         return allMonths().mapNotNull { month ->
             val prototypes = yearItems
                 .filter { it.month.code == month.code }
@@ -278,7 +282,11 @@ object PrototypeParser {
         year: Int?,
     ): DetainedYearStats {
         if (year == null) return DetainedYearStats(year = null)
-        val yearDetained = items.filter { it.year == year && it.status == ValidationStatus.DETENIDO }
+        val yearDetained = items.filter {
+            it.year == year &&
+                it.status == ValidationStatus.DETENIDO &&
+                it.statusStampType == StatusStampType.NONE
+        }
         if (yearDetained.isEmpty()) return DetainedYearStats(year = year)
 
         val totalDetained = yearDetained.size

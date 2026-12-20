@@ -283,7 +283,7 @@ class MainActivityFilterUiTest {
     }
 
     @Test
-    fun `MANUFACTURA and INGENIERIA replace DETENIDO badge with centered red-black stamp in list and remain DETENIDO without stamp in RESUMEN`() {
+    fun `USE AS IS MFG and USE AS IS ING show stamp in list and are excluded from RESUMEN`() {
         val stampService = object : PrototypeApiService {
             override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
                 SubassemblyDto("MANIFOLD", "PR26-009DC", "manufactura", "https://example.com/1.jpg", "JCI", motivo = "Uso autorizado"),
@@ -395,8 +395,8 @@ class MainActivityFilterUiTest {
         val decRow = activity.findViewById<android.widget.LinearLayout>(R.id.layoutDetalleMonthsList).getChildAt(0)
         val protoCard = decRow.findViewById<android.widget.LinearLayout>(R.id.llMonthPrototypes).getChildAt(0)
         val detainedText = protoCard.findViewById<android.widget.TextView>(R.id.tvDetainedSubassemblies).text.toString()
-        assertTrue(detainedText.contains("MANIFOLD"))
-        assertTrue(detainedText.contains("VALVULA"))
+        assertFalse(detainedText.contains("MANIFOLD"))
+        assertFalse(detainedText.contains("VALVULA"))
         assertTrue(detainedText.contains("BRIDA"))
         assertTrue(protoCard.contentDescription.toString().contains("DETENIDO"))
         assertTrue(!protoCard.contentDescription.toString().contains("USE AS IS MFG"))
@@ -413,15 +413,15 @@ class MainActivityFilterUiTest {
 
         val pieComponents = activity.findViewById<com.example.ui.PieChartView>(R.id.pieStatComponents)
         val pieReasons = activity.findViewById<com.example.ui.PieChartView>(R.id.pieStatReasons)
-        assertEquals(3, pieComponents.getSlices().size)
-        assertEquals(3, pieReasons.getSlices().size)
-        assertEquals(3, pieComponents.getSlices().map { it.color }.distinct().size)
-        assertEquals(3, pieReasons.getSlices().map { it.color }.distinct().size)
-        assertEquals("3", activity.findViewById<android.widget.TextView>(R.id.tvStatKpiDetainedValue).text.toString())
-        assertEquals("3", activity.findViewById<android.widget.TextView>(R.id.tvStatKpiComponentsValue).text.toString())
-        assertEquals("3", activity.findViewById<android.widget.TextView>(R.id.tvStatKpiReasonsValue).text.toString())
-        assertEquals(3, activity.findViewById<android.widget.LinearLayout>(R.id.layoutStatComponentsList).childCount)
-        assertEquals(3, activity.findViewById<android.widget.LinearLayout>(R.id.layoutStatReasonsList).childCount)
+        assertEquals(1, pieComponents.getSlices().size)
+        assertEquals(1, pieReasons.getSlices().size)
+        assertEquals(1, pieComponents.getSlices().map { it.color }.distinct().size)
+        assertEquals(1, pieReasons.getSlices().map { it.color }.distinct().size)
+        assertEquals("1", activity.findViewById<android.widget.TextView>(R.id.tvStatKpiDetainedValue).text.toString())
+        assertEquals("1", activity.findViewById<android.widget.TextView>(R.id.tvStatKpiComponentsValue).text.toString())
+        assertEquals("1", activity.findViewById<android.widget.TextView>(R.id.tvStatKpiReasonsValue).text.toString())
+        assertEquals(1, activity.findViewById<android.widget.LinearLayout>(R.id.layoutStatComponentsList).childCount)
+        assertEquals(1, activity.findViewById<android.widget.LinearLayout>(R.id.layoutStatReasonsList).childCount)
 
         pieComponents.measure(
             android.view.View.MeasureSpec.makeMeasureSpec(400, android.view.View.MeasureSpec.EXACTLY),

@@ -644,11 +644,12 @@ class PrototypeParserAndViewModelTest {
     }
 
     @Test
-    fun `MANUFACTURA and INGENIERIA map to DETENIDO counters and preserve stamps in monthly summary`() = runTest {
+    fun `USE AS IS MFG and USE AS IS ING are excluded from monthly summary while plain DETENIDO remains`() = runTest {
         val fakeService = object : PrototypeApiService {
             override suspend fun fetchSubassemblies(url: String): List<SubassemblyDto> = listOf(
-                SubassemblyDto("CABECERA", "PR26-005DC", "manufactura", "https://example.com/1.jpg", "JCI", motivo = "Tolerancia menor"),
-                SubassemblyDto("TUBO", "PR26-006DC", "INGENIERÍA", "https://example.com/2.jpg", "NIDEC", motivo = "Ajuste de plano"),
+                SubassemblyDto("CABECERA", "PR26-005DC", "USE AS IS MFG", "https://example.com/1.jpg", "JCI", motivo = "Tolerancia menor"),
+                SubassemblyDto("TUBO", "PR26-006DC", "use as is ING", "https://example.com/2.jpg", "NIDEC", motivo = "Ajuste de plano"),
+                SubassemblyDto("BRIDA", "PR26-007DC", "DETENIDO", "https://example.com/4.jpg", "JCI", motivo = "Espera ajuste"),
                 SubassemblyDto("ALETAS", "PR26-005DC", "VALIDADO", "https://example.com/3.jpg", "JCI"),
             )
         }
@@ -671,13 +672,13 @@ class PrototypeParserAndViewModelTest {
         assertEquals(StatusStampType.MANUFACTURA, mfgItem.statusStampType)
 
         val dec = state.monthlyDetainedSummary.single()
-        assertEquals(listOf("PR26-005DC", "PR26-006DC"), dec.detainedPrototypes.map { it.prototypeCode })
-        assertEquals(listOf(StatusStampType.MANUFACTURA), dec.detainedPrototypes[0].stampTypes)
-        assertEquals(listOf(StatusStampType.INGENIERIA), dec.detainedPrototypes[1].stampTypes)
+        assertEquals(listOf("PR26-007DC"), dec.detainedPrototypes.map { it.prototypeCode })
+        assertEquals(listOf("BRIDA"), dec.detainedPrototypes.single().detainedComponents)
+        assertTrue(dec.detainedPrototypes.single().stampTypes.isEmpty())
     }
 
     @Test
-    fun `buildDetainedYearStats aggregates component and reason rankings accurately and stamp ink oscillates`() {
+    fun `buildDetainedYearStats excludes stamped items and aggregates remaining detained rankings accurately`() {
         val dec = PrototypeParser.monthForCode("DC")!!
         val nov = PrototypeParser.monthForCode("NV")!!
         val items = listOf(
@@ -709,18 +710,18 @@ class PrototypeParserAndViewModelTest {
         )
 
         val stats = PrototypeParser.buildDetainedYearStats(items, 2026)
-        assertEquals(4, stats.totalDetainedCount)
-        assertEquals(4, stats.affectedPrototypesCount)
-        assertEquals(3, stats.distinctComponentsCount)
-        assertEquals(2, stats.distinctReasonsCount)
+        assertEquals(3, stats.totalDetainedCount)
+        assertEquals(3, stats.affectedPrototypesCount)
+        assertEquals(2, stats.distinctComponentsCount)
+        assertEquals(1, stats.distinctReasonsCount)
 
         assertEquals("MANIFOLD", stats.componentStats.first().componentName)
         assertEquals(2, stats.componentStats.first().count)
-        assertEquals(50, stats.componentStats.first().percentage)
+        assertEquals(67, stats.componentStats.first().percentage)
         assertEquals(2, stats.componentStats.first().prototypeCount)
 
         assertEquals(2, stats.reasonStats.first().count)
-        assertEquals(50, stats.reasonStats.first().percentage)
+        assertEquals(67, stats.reasonStats.first().percentage)
         assertTrue(stats.reasonStats.any { it.isUnspecified && it.reasonLabel == "Sin motivo especificado" && it.count == 1 })
 
         assertEquals(0f, com.example.ui.SubassemblyAdapter.evaluateStampInkFraction(0f), 0.001f)

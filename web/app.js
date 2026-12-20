@@ -549,7 +549,10 @@ function extractPrototypeSequence(code) {
 function buildMonthlyDetainedSummary(items, year) {
   if (year == null) return [];
   const yearDetained = (items || []).filter(
-    (item) => item.year === year && item.status === "DETENIDO"
+    (item) =>
+      item.year === year &&
+      item.status === "DETENIDO" &&
+      (!item.stampType || item.stampType === "NONE")
   );
   const rows = [];
   for (const month of ALL_MONTHS) {
@@ -615,7 +618,10 @@ function buildDetainedYearStats(items, year) {
     };
   }
   const yearDetained = (items || []).filter(
-    (item) => item.year === year && item.status === "DETENIDO"
+    (item) =>
+      item.year === year &&
+      item.status === "DETENIDO" &&
+      (!item.stampType || item.stampType === "NONE")
   );
   if (yearDetained.length === 0) {
     return {
